@@ -1,0 +1,156 @@
+# Testing Locally
+
+How to test jrs-hotfix on your own machine. Part A is the automated test suite, for contributors changing the code. Part B is trying the tool by hand against a JasperReports Server, for contributors and testers alike.
+
+## Before you start
+
+- **For Part A:** a clone of the repository, JDK 21 and Maven 3.9+ (the Maven Wrapper in the repository is enough). Your default `java` may be older: `scripts/mvn.sh` looks for JDK 21 in the usual places and selects it; set `JRSHOTFIX_JDK` to the JDK 21 home when it is elsewhere.
+- **For Part B:** the release archive (no JDK needed), or a jar you built and tested in Part A, and a JasperReports Server 10.x you may change, plus a real cumulative package from Support. **Use a test server, never production.**
+- **Scripts:** on Windows use `scripts\fast.cmd` and `scripts\mvn.cmd` from `cmd`, or `scripts/fast.sh` and `scripts/mvn.sh` from Git Bash. On Linux use the `.sh` scripts.
+
+---
+
+## A. The automated tests
+
+There are three tiers. Work in the first two; the third is the full gate.
+
+| Tier | Command | Use it |
+|---|---|---|
+| 1. Named tests | `scripts/fast.sh test <TestClass[,TestClass]>` | After every edit |
+| 2. Acceptance | `scripts/fast.sh accept [TestClass]` | Before a pull request that touches a command or a step |
+| 3. Full `verify` | `scripts/mvn.sh verify` | Before a pull request, and in CI |
+
+### Tier 1: the tests you touched
+
+```bash
+scripts/fast.sh test ApplyPlanTest
+scripts/fast.sh test MergeCommandsTest,WarCommandsTest
+scripts/fast.sh fmt                    # google-java-format, before committing
+```
+
+The command compiles with Error Prone and `-Werror`, then runs only the named unit-test classes, with the coverage floor and the format check off. Do not run `mvn -Dtest=...` directly: it needs `-Dsurefire.failIfNoSpecifiedTests=false` and `-Djacoco.skip=true` (a partial run cannot meet the coverage floor), and `fast` sets them for you.
+
+The unit tests run every plan and step against an in-memory platform: fake file ops, a scripted service controller, a scripted process scan. `HotfixFixture` builds a fake installation and a home; `Packages` builds official-looking packages (both inner zips, a readme with deletions and an "Important" glob, manual SQL notes); `SiteFixture` and `Wars` build customized webapps and WARs for the baseline, scan, merge and WAR tests.
+
+### Tier 2: the acceptance tests
+
+```bash
+scripts/fast.sh accept                 # build the shaded jar, run every acceptance class against it
+scripts/fast.sh accept ScenarioTest    # one class
+```
+
+The acceptance tests (`src/test/java/…/acceptance/`) run the shaded jar `target/jrs-hotfix.jar` as a process against a fixture: a fake installation with a stand-in Tomcat (a script that starts and stops a sleeping process), a stub server for the wait probe, a home of its own, and the standard packages. They never import the application's classes. What they cover:
+
+| Class | Scenarios |
+|---|---|
+| `ScenarioTest` | s1 apply on a clean install; s2 a second package over the first; s3 rollback restores every file; s4 an older rollback is refused unless `--cascade`; s6 record a hand-applied package and refuse to roll it back; s7 `--plan` and `verify` touch nothing; s8 exit 9 under a held lock; s9 the manual notes when planning and after the run |
+| `CrashRecoveryTest` | Killed after the stop: resume the swap and start the service, or roll back by starting the service only; killed after the swap: resume the record step. The kill point is `JRS_HOTFIX_TEST_PAUSE_AT` |
+| `CustomizedServerTest` | s10–s13 what the site changed, kept when the hotfix does not touch it; s11 a hand-applied hotfix noticed by the build; s14 a properties file merged by key; s15–s16 `web.xml` waits for the operator, then applies and rolls back exactly; s17 the installer's values with and without a baseline; s18 a library the site added is never deleted; a file edited between the merge and the apply is refused; a run killed after staging resumes with the merged files |
+| `WarTargetTest` | s19 a hotfixed WAR from a customized WAR without touching a server |
+
+Acceptance classes run in two forks at once and share nothing: a new one must use its own `@TempDir`, a dynamic port and a process marker that includes its own directory.
+
+### Tier 3: the full gate
+
+```bash
+scripts/mvn.sh verify            # scripts\mvn.cmd verify on Windows
+scripts/mvn.sh clean verify      # after any pom change
+```
+
+`verify` checks the formatting (`spotless:check`, the first step, so a slip fails in seconds), compiles with Error Prone and `-Werror`, runs every unit test, builds the shaded jar, runs the acceptance tests against it, and enforces the coverage floor (`jacoco.line.minimum` in the pom, report in `target/site/jacoco/index.html`).
+
+CI runs the same gate on Ubuntu and Windows for every push and pull request:
+
+```bash
+gh pr checks <n> --watch
+gh run watch <run-id> --exit-status
+gh run view <run-id> --log-failed
+```
+
+Read **both** legs, and check the exit status rather than the last lines of a watch. A Windows machine cannot reproduce Linux file-permission and lock behaviour, and the reverse is also true.
+
+### When a test fails only on your machine
+
+- **A stand-in Tomcat that exits at once.** The fixture's script must run under `/bin/sh` on a machine whose `sh` is `dash` as well as under bash; a test that passes on one and not the other has a script problem, not a product one.
+- **Two acceptance tests building the same package.** Building a package twice gives two hashes, and a merge prepared for the first is "for another package" to the second. Build fixtures once per class.
+- **After a dependency bump.** An incremental build reuses compiled classes; `clean verify` shows what CI's fresh checkout sees.
+- Anything else that fails locally and passes in CI is a bug: open an issue with the test name, the OS and the report from `target/surefire-reports/` or `target/failsafe-reports/`.
+
+### Releasing
+
+A release is a tag: `v<version>` on `main`, with `docs/releases/v<version>.md` written first (the release workflow fails without it). The release workflow builds the shaded jar and the two archives (`scripts/package.sh <version> <linux-x64|windows-x64>`: shaded jar, jlink runtime, launchers), smoke-tests each archive, writes `SHA256SUMS` and publishes the release with the notes. Then bump the pom to the next `-SNAPSHOT`.
+
+---
+
+## B. Trying the tool by hand
+
+### 1. Get a runnable jrs-hotfix
+
+- **The release archive** (recommended): unpack it as in [[Getting Started]] and use `bin\jrs-hotfix.cmd` or `bin/jrs-hotfix`. This tests what ships, including the launchers and the bundled runtime.
+- **Your own build:** after a green tier 2 or 3, `target/jrs-hotfix.jar` is the shaded jar. Copy it elsewhere first, because the next build replaces it while you are using it, and run it with JDK 21:
+
+```bash
+cp target/jrs-hotfix.jar ~/jrs-hotfix-test.jar
+alias jrs-hotfix="$JRSHOTFIX_JDK/bin/java -jar $HOME/jrs-hotfix-test.jar"
+```
+
+Do not build with `-DskipTests` to get a jar to try.
+
+### 2. Use a scratch home
+
+Keep test runs away from the server's real home:
+
+```bash
+export JRS_HOTFIX_HOME=~/jrs-hotfix-scratch      # or --home <dir> on each command
+```
+
+The home holds the ledger, so a scratch home starts with no hotfix known: `apply` then refuses a package whose build the webapp already states, and says to `record` it.
+
+### 3. Checks that need no server
+
+```bash
+jrs-hotfix --version
+jrs-hotfix --docs
+jrs-hotfix apply --help
+jrs-hotfix apply <package.zip> --war <in.war> --out /tmp/out.war --plan    # the WAR target, with a pristine WAR
+```
+
+### 4. Read-only checks against a test server
+
+```bash
+jrs-hotfix settings detect
+jrs-hotfix settings show
+jrs-hotfix list
+jrs-hotfix verify <package.zip>
+jrs-hotfix baseline add <the release's jasperserver-pro.war>
+jrs-hotfix scan
+jrs-hotfix scan --package <package.zip>
+```
+
+### 5. Mutating commands: plan first
+
+```bash
+jrs-hotfix apply <package.zip> --plan
+jrs-hotfix apply <package.zip>
+jrs-hotfix list
+jrs-hotfix rollback <id> --plan
+jrs-hotfix rollback <id>
+jrs-hotfix apply <package.zip>            # apply again after the rollback: the same files, the same result
+```
+
+Before running one for real on a test server:
+
+- keep a copy of the webapp (or the pristine WAR) as your own safety net, beside the tool's snapshots;
+- edit a page, a properties file and `web.xml` by hand first if you want to see the merge: `scan` should list them, the plan should keep or merge them, and a rollback should bring them back byte for byte;
+- try a crash: kill the process after the stop and run `runs list`, `runs show <id>`, then `runs resume <id>` or `runs rollback <id>`;
+- after a failure, read the outcome and `runs show <id>`, and attach `runs/<runId>/run.log` and `plan.json` when you report it.
+
+The live check scripts the maintainer runs before a release (an apply, rollback and re-apply on a Windows service and on a Linux script install, with a real package) are the model for a thorough pass.
+
+### 6. Exit codes
+
+```bash
+jrs-hotfix verify <package.zip>; echo "exit=$?"
+```
+
+Every command's exit codes are in [[CLI Command Reference]].

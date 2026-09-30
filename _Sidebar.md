@@ -1,0 +1,30 @@
+**[[Home]]**
+
+**Using jrs-hotfix**
+- [[Getting Started]]
+  - [Where the files are](Getting-Started#where-jrs-hotfix-keeps-its-files)
+- [[CLI Command Reference]]
+- [[Operations and Workflows]]
+  - [Applying a hotfix](Operations-and-Workflows#applying-a-hotfix)
+  - [Rolling back](Operations-and-Workflows#rolling-a-hotfix-back)
+  - [Record and forget](Operations-and-Workflows#hotfixes-applied-by-hand-and-redeployed-webapps)
+  - [Customized servers](Operations-and-Workflows#customized-servers)
+  - [A WAR as the target](Operations-and-Workflows#a-war-as-the-target)
+- [[Diagnostics and Troubleshooting]]
+  - [Exit codes](Diagnostics-and-Troubleshooting#exit-codes)
+  - [Recovery](Diagnostics-and-Troubleshooting#recovery)
+
+**How it works**
+- [[Architecture and Safety Model]]
+- [[Security]]
+- [[Compatibility]]
+
+**Contributing**
+- [[Testing Locally]]
+
+**Project**
+- [Repository](https://github.com/robertgorsuch/jrs-hotfix)
+- [Releases](https://github.com/robertgorsuch/jrs-hotfix/releases)
+- [Release notes](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases)
+- [Issues](https://github.com/robertgorsuch/jrs-hotfix/issues)
+- [Design documents](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs)
