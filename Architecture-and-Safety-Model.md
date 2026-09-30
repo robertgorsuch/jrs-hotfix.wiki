@@ -17,7 +17,7 @@ jrs-hotfix was split out of [jrsctl](https://github.com/robertgorsuch/jrsctl): i
 | `hotfix` | The plans: apply, apply to a WAR, rollback (with cascade), record, forget; the steps of each phase; the build check; owner restore |
 | `service` | Stop, start, wait for the server (the one network call), the companion database |
 | `baseline`, `scan`, `merge`, `war` | Vendor baselines and the view through them, the customization scan, three-way merge (properties by key, text and XML by line, XML checks) and its workspace, WAR streaming |
-| `app` | picocli commands, the guided menu, the plan printer and progress renderer, the pager, the documentation page |
+| `app` | picocli commands, the guided menu, the plan printer and progress renderer, the documentation page |
 
 ```mermaid
 flowchart LR

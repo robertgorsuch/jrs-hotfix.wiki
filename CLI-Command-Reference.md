@@ -7,7 +7,7 @@ One line per command. `jrs-hotfix <command> --help` prints the options and a wor
 | Command | Prints |
 |---|---|
 | `jrs-hotfix --help`, `jrs-hotfix <command> --help` | Usage synopsis, the options and an example |
-| `jrs-hotfix --docs` | The documentation page, a screen at a time in a terminal (Space, Enter, `q`); `--no-pager` prints it at once |
+| `jrs-hotfix --docs` | The documentation page (pipe it to `less` or `more` for a screen at a time) |
 | `jrs-hotfix --version` | The version |
 
 Output wraps at 80 columns unless `COLUMNS` is exported. None of these read the settings or the server.
@@ -43,7 +43,6 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 | `merge prepare <package.zip> [--on-conflict <rule>] [--war <file.war>]` | H | Decide every file the package ships against the baseline and the site's copy ahead of the outage; write the workspace `merges/<mergeId>/` |
 | `merge status [<mergeId>]` | R | Every file of a merge and its state; exit 0 when none waits for you |
 | `merge show <mergeId> <path>` | R | What the site changed and what the hotfix changed in one file |
-| `merge edit <mergeId> <path>` | H | Run the tool of the setting `merge.tool` on the file's three sides, then resolve |
 | `merge resolve <mergeId> <path> --merged [<file>] \| --mine \| --theirs` | H | Install the merged text (the workspace's `merged` file, or `<file>`), keep the server's file, or take the hotfix's. A merged XML file is checked before it is accepted |
 | `merge discard <mergeId>` | H | Remove one merge and its workspace |
 
@@ -72,9 +71,9 @@ Allowed before or after the command name.
 | `--yes` | Answer yes to every confirmation. Implies `--non-interactive` |
 | `--non-interactive` | Never prompt. Exit 2 where a confirmation would be needed. It does **not** confirm: pair it with `--yes` for unattended runs |
 | `--no-color` | No ANSI colour. `NO_COLOR` is honoured too |
-| `--ascii` | ASCII status words (`OK`, `FAIL`, `RETRY`, `UNDO`, `SKIP`) instead of glyphs; the default falls back to them when the output encoding cannot carry the glyphs |
-| `--no-pager` | Print long text (`--docs`) at once instead of a screen at a time |
 | `--docs` | Print the documentation page and exit |
+
+The status words are glyphs (`✔ ✖ ↻ ↩`) when the output encoding can carry them and the ASCII words (`OK`, `FAIL`, `RETRY`, `UNDO`, `SKIP`) otherwise, chosen automatically. Until 0.3.1 there were also `--ascii`, `--no-pager` (with a built-in pager for `--docs`) and `merge edit` with the setting `merge.tool`; 0.4.0 dropped them, and a script that passes the flags must drop them too.
 | `-h`, `--help` / `-V`, `--version` | Usage / version |
 
 ## Environment variables

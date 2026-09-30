@@ -63,7 +63,7 @@ jrs-hotfix                       # the menu; the first run detects the installat
 jrs-hotfix settings detect       # the same step without the menu, for scripts
 ```
 
-Detection looks at the command lines of running Tomcat processes, then the vendor's default paths, then (on Windows) the uninstall registry keys, and lists what it found: the install directory, the Tomcat root, the webapp and how the service is controlled (a Windows service, a systemd unit, `ctlscript`, `catalina` or by hand). Confirm each value, pressing Enter to keep it, or type another; `settings.json` is written to the home. When several installations are found, pick one by number or type a path.
+Detection looks at the command lines of running Tomcat processes, then the vendor's default paths (`C:\Jaspersoft` and Program Files on Windows, `/opt` and the like on Linux), and lists what it found: the install directory, the Tomcat root, the webapp and how the service is controlled (a Windows service, a systemd unit, `ctlscript`, `catalina` or by hand). Confirm each value, pressing Enter to keep it, or type another; `settings.json` is written to the home. When several installations are found, pick one by number or type a path.
 
 The release is read from the `jasperserver-*-<version>.jar` names under `WEB-INF/lib`, the edition from the webapp name and the pro jars. When the process scan is blind (a JVM whose command line this account cannot read), the tool says so rather than reporting no server.
 
@@ -83,7 +83,6 @@ To change one value later, use the menu's entry 8 or `jrs-hotfix settings set <k
 | `service.forceStopAfterSeconds` | end the JVM if the script outlives this (scripts only, off when absent) | absent |
 | `baseUrl` | used only by the wait-for-server probe | `http://localhost:<port from server.xml>/<webappName>` |
 | `merge.onConflict` | a properties key both the site and a hotfix changed: `ask`, `mine`, `theirs`, `fail` | absent: `ask` at a terminal, `fail` otherwise |
-| `merge.tool` | the command `merge edit` runs, with `{base}`, `{mine}`, `{theirs}`, `{merged}` | absent |
 
 There is no server URL for REST beyond the probe, no credentials, no proxy.
 
