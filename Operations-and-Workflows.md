@@ -135,7 +135,7 @@ jrs-hotfix scan --package /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip
 | **P** properties | `*.properties` | by key; keys both changed follow the conflict rule |
 | **T** pages | `*.jsp`, `*.jspf`, `*.tag`, `*.tld`, `*.html` outside `scripts/` and `optimized-scripts/` | by line; you resolve what is not clean |
 | **X** reviewed XML | `WEB-INF/applicationContext*.xml`, `WEB-INF/web.xml`, `WEB-INF/*-servlet.xml`, `META-INF/context.xml`, other `*.xml` under `WEB-INF` | by line, then checked; you always confirm |
-| **G** generated | `scripts/**`, `optimized-scripts/**`, `*.js`, `*.js.map`, `*.css` | never: the package's copy lands, the plan lists the file, the snapshot keeps the site's copy |
+| **G** generated | `scripts/**`, `optimized-scripts/**`, `*.js`, `*.js.map`, `*.css` | never: the package's copy lands, the plan lists the file, the snapshot keeps the site's copy; `merge resolve … --mine` keeps the site's copy instead (0.5.0) |
 | **B** binary | `*.jar`, `*.class`, images, fonts, everything else | never: as G |
 
 Files that differ in line ends only are equal. Files the installer fills in for one server are listed as `INSTALLER` and are not customizations; logs and built scripts are counted, not listed; a deployed `WEB-INF/applicationContext-externalAuth*.xml` is listed under its own heading, "External authentication", because it is the site's own file made from a sample and no package replaces it. Exit 0 either way, 2 when there is no baseline that fits this installation.
@@ -153,7 +153,7 @@ With a baseline that fits, `apply` no longer replaces what the site changed. It 
 | both changed a properties file | merged by key: the vendor's value where only the vendor changed a key, the site's where only the site did |
 | both changed a page | merged by line |
 | both changed an XML file under `WEB-INF` | merged by line, then checked, and always confirmed by you |
-| both changed a script, a stylesheet or a binary file | the package's copy lands; the plan lists the file so that you carry the change over by hand |
+| both changed a script, a stylesheet or a binary file | the package's copy lands and the plan lists the file, so that you carry the change over by hand; or `merge resolve <mergeId> <path> --mine` keeps the site's copy, and the hotfix's change in that file is skipped (0.5.0) |
 | the installer wrote it | properties keep this server's values; `context.xml` and the `*-jdbc.xml` files stay |
 | the site added it and a pattern of the readme would delete it | it stays: only a file a baseline or an earlier hotfix knows is the vendor's leftover |
 
@@ -164,7 +164,7 @@ jrs-hotfix merge prepare /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip  
 jrs-hotfix merge status <mergeId>                              # every file and its state; exit 0 when none waits
 jrs-hotfix merge show <mergeId> <path>                         # what the site changed, what the hotfix changed
 jrs-hotfix merge resolve <mergeId> <path> --merged [<file>]    # install the merged text
-jrs-hotfix merge resolve <mergeId> <path> --mine | --theirs    # keep the server's file, or take the hotfix's
+jrs-hotfix merge resolve <mergeId> <path> --mine | --theirs    # keep the server's file, or take the hotfix's (a script, stylesheet or binary file too)
 jrs-hotfix apply /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip --merge <mergeId>
 ```
 
