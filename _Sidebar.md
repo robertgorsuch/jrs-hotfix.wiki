@@ -6,8 +6,8 @@
 - [[CLI Command Reference]]
 - [[Operations and Workflows]]
   - [Applying a hotfix](Operations-and-Workflows#applying-a-hotfix)
-  - [Rolling back](Operations-and-Workflows#rolling-a-hotfix-back)
-  - [Record and forget](Operations-and-Workflows#hotfixes-applied-by-hand-and-redeployed-webapps)
+  - [What is installed](Operations-and-Workflows#what-is-installed)
+  - [Rolling back](Operations-and-Workflows#rolling-the-latest-hotfix-back)
   - [Customized servers](Operations-and-Workflows#customized-servers)
   - [A WAR as the target](Operations-and-Workflows#a-war-as-the-target)
 - [[Diagnostics and Troubleshooting]]
@@ -18,6 +18,7 @@
 - [[Architecture and Safety Model]]
 - [[Security]]
 - [[Compatibility]]
+  - [Upgrading from 0.5](Compatibility#upgrading-from-05)
 
 **Contributing**
 - [[Testing Locally]]

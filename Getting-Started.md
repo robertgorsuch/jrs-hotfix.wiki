@@ -67,7 +67,7 @@ Detection looks at the command lines of running Tomcat processes, then the vendo
 
 The release is read from the `jasperserver-*-<version>.jar` names under `WEB-INF/lib`, the edition from the webapp name and the pro jars. When the process scan is blind (a JVM whose command line this account cannot read), the tool says so rather than reporting no server.
 
-To change one value later, use the menu's entry 8 or `jrs-hotfix settings set <key> <value>`; `jrs-hotfix settings show` prints them all.
+To change one value later, use the menu's entry 7 or `jrs-hotfix settings set <key> <value>`; `jrs-hotfix settings show` prints them all.
 
 ### What `settings.json` holds
 
@@ -93,31 +93,38 @@ jrs-hotfix verify /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip
 jrs-hotfix list
 ```
 
-`verify` reads the package and the server and changes nothing. It says whether the package applies here (release, edition, the build the webapp states against the ledger), which files it would replace, add and delete, which settings files keep this server's values, which older libraries it would delete as superseded, and prints the readme's manual steps in full. If it says the package cannot be applied, the message says why and what to do.
+`verify` reads the package and the server and changes nothing. It says whether the package applies here (release, edition, and the package's build against the build the webapp states), which files it would replace, add and delete, which settings files keep this server's values, which older libraries it would delete as superseded, and prints the readme's manual steps in full. With a baseline that fits, it also shows where the package meets the site's changes. If it says the package cannot be applied, the message says why and what to do.
 
-`list` prints the build the webapp states about itself (`WEB-INF/internal/jasperserver-pro.properties`), which is the hotfix level of the files on disk whoever put them there, and the entries of the ledger.
+`list` prints the build the webapp states about itself (`WEB-INF/internal/jasperserver-pro.properties`), which is the hotfix level of the files on disk whoever put them there, and what `rollback` would undo:
+
+```
+on this server: 10.0.0 PRO, build 20260428_1437
+can be undone:  nothing
+```
 
 **Run `verify` before every apply.** Then go to [Operations and Workflows](Operations-and-Workflows#applying-a-hotfix).
 
 ## Where jrs-hotfix keeps its files
 
-Everything is kept in one directory, the **home**: `<installDir>/jrs-hotfix/`. One home per installation, so the ledger is keyed to the server it describes and the snapshots sit on the same volume as the webapp, which makes a restore a rename. `--home <dir>` or `JRS_HOTFIX_HOME` overrides it, for tests, for an installation on a read-only volume, and for the WAR target (where the default is `jrs-hotfix` beside the WAR).
+Everything is kept in one directory, the **home**: `<installDir>/jrs-hotfix/`. One home per installation, so the undo belongs to the server it undoes and the snapshots sit on the same volume as the webapp, which makes a restore a rename. `--home <dir>` or `JRS_HOTFIX_HOME` overrides it, for tests, for an installation on a read-only volume, and for the WAR target (where the default is `jrs-hotfix` beside the WAR).
 
 | Path | Contents |
 |---|---|
 | `settings.json` | The settings above |
-| `ledger.json` | The only registry of hotfixes: one entry per hotfix with its state, origin, run and file list |
 | `lock` | Run lock: pid and start time of the running command |
 | `runs/<runId>/run.json`, `plan.json`, `journal.jsonl`, `run.log`, `notes.txt` | One run: its record, the fingerprinted plan, one journal line per step transition (appended, fsynced), the log, the readme's manual steps |
 | `runs/<runId>/staging/` | The payload extracted before the outage; removed at the end |
 | `runs/<runId>/stop-service.stopped` | Marker: this run stopped the service |
-| `snapshots/<runId>/snapshot/` | apply: `manifest.json` and the replaced and deleted files at their relative paths |
-| `snapshots/<rollbackRunId>/pre-rollback-<id>/` | rollback: the files before the rollback |
+| `runs/<runId>/<step>/` | The run's snapshot while the run lasts (an apply's `snapshot/`, a rollback's `pre-rollback-<id>/`): `manifest.json` and the replaced and deleted files at their relative paths. When the run ends an apply's becomes the undo and any other is deleted; after exit 4 it stays |
+| `undo/undo.json` | What the latest apply did: the hotfix, and every file it wrote or deleted with its hash before and after |
+| `undo/manifest.json`, `undo/payload/…` | The latest apply's snapshot, until the next apply replaces it or a rollback uses it up |
 | `baselines/<id>/` | The vendor's files: a hash for every file of a release's WAR or of a hotfix, and the content of the mergeable ones |
 | `merges/<mergeId>/` | A prepared merge: `merge.json`, `report.txt`, and `files/<path>/base|mine|theirs|merged` for each file that needed a merge |
 | `wars/webapps/<name>/` | The unpacked copy of the WAR being worked on (`--war`); may be deleted at any time |
 
-Back the home up along with the server. A run interrupted at an installation outside the default paths is found again through the home jrs-hotfix remembers it used last; if that is gone too, pass `--home <installDir>/jrs-hotfix` to `runs resume` or `runs rollback`.
+0.5 and earlier also kept `ledger.json` and `snapshots/`; 0.6 converts such a home once (see [Upgrading from 0.5](Compatibility#upgrading-from-05)).
+
+Back the home up along with the server. A run interrupted at an installation outside the default paths is found again through the home jrs-hotfix remembers it used last; if that is gone too, pass `--home <installDir>/jrs-hotfix` to `runs resume` or `runs undo`.
 
 ## Next
 

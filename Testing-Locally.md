@@ -43,9 +43,9 @@ The acceptance tests (`src/test/java/…/acceptance/`) run the shaded jar `targe
 
 | Class | Scenarios |
 |---|---|
-| `ScenarioTest` | s1 apply on a clean install; s2 a second package over the first; s3 rollback restores every file; s4 an older rollback is refused unless `--cascade`; s6 record a hand-applied package and refuse to roll it back; s7 `--plan` and `verify` touch nothing; s8 exit 9 under a held lock; s9 the manual notes when planning and after the run |
-| `CrashRecoveryTest` | Killed after the stop: resume the swap and start the service, or roll back by starting the service only; killed after the swap: resume the record step. The kill point is `JRS_HOTFIX_TEST_PAUSE_AT` |
-| `CustomizedServerTest` | s10–s13 what the site changed, kept when the hotfix does not touch it; s11 a hand-applied hotfix noticed by the build; s14 a properties file merged by key; s15–s16 `web.xml` waits for the operator, then applies and rolls back exactly; s17 the installer's values with and without a baseline; s18 a library the site added is never deleted; a file edited between the merge and the apply is refused; a run killed after staging resumes with the merged files |
+| `ScenarioTest` | s1 apply on a clean install; s2 a second package over the first; s3 rollback of the latest hotfix restores every file; s4 apply two hotfixes, undo only the later, then nothing is left to undo; s6 after a redeploy the rollback is refused, naming the files, and the package applies again; s7 `--plan` and `verify` touch nothing; s8 exit 9 under a held lock; s9 the manual notes when planning and after the run |
+| `CrashRecoveryTest` | Killed after the stop: resume the swap and start the service, or undo the run by starting the service only; killed after the swap: resume the keep-the-undo step (`promote-undo`). The kill point is `JRS_HOTFIX_TEST_PAUSE_AT` |
+| `CustomizedServerTest` | s10–s13 what the site changed, kept when the hotfix does not touch it; s11 a hand-applied hotfix's baseline asked for when files are compared; s14 a properties file merged by key; s15–s16 `web.xml` waits for the operator, then applies and rolls back exactly; s17 the installer's values with and without a baseline; s18 a library the site added is never deleted; a file edited between the merge and the apply is refused; a run killed after staging resumes with the merged files |
 | `WarTargetTest` | s19 a hotfixed WAR from a customized WAR without touching a server |
 
 Acceptance classes run in two forks at once and share nothing: a new one must use its own `@TempDir`, a dynamic port and a process marker that includes its own directory.
@@ -104,7 +104,7 @@ Keep test runs away from the server's real home:
 export JRS_HOTFIX_HOME=~/jrs-hotfix-scratch      # or --home <dir> on each command
 ```
 
-The home holds the ledger, so a scratch home starts with no hotfix known: `apply` then refuses a package whose build the webapp already states, and says to `record` it.
+What is installed is read from the server, so a scratch home sees the same build as the real one: `apply` refuses a package whose build the webapp already states or has passed. The undo lives in the home, so a scratch home starts with nothing to undo, and a `rollback` there cannot take out what the real home applied.
 
 ### 3. Checks that need no server
 
@@ -124,7 +124,7 @@ jrs-hotfix list
 jrs-hotfix verify <package.zip>
 jrs-hotfix baseline add <the release's jasperserver-pro.war>
 jrs-hotfix scan
-jrs-hotfix scan --package <package.zip>
+jrs-hotfix verify <package.zip>                          # now also against the site's changes
 ```
 
 ### 5. Mutating commands: plan first
@@ -133,16 +133,18 @@ jrs-hotfix scan --package <package.zip>
 jrs-hotfix apply <package.zip> --plan
 jrs-hotfix apply <package.zip>
 jrs-hotfix list
-jrs-hotfix rollback <id> --plan
-jrs-hotfix rollback <id>
+jrs-hotfix rollback --plan
+jrs-hotfix rollback
 jrs-hotfix apply <package.zip>            # apply again after the rollback: the same files, the same result
 ```
+
+To see the rollback refused, edit a file the hotfix replaced after the apply and run `rollback`: it exits 2 and names the file, before the service is stopped.
 
 Before running one for real on a test server:
 
 - keep a copy of the webapp (or the pristine WAR) as your own safety net, beside the tool's snapshots;
 - edit a page, a properties file and `web.xml` by hand first if you want to see the merge: `scan` should list them, the plan should keep or merge them, and a rollback should bring them back byte for byte;
-- try a crash: kill the process after the stop and run `runs list`, `runs show <id>`, then `runs resume <id>` or `runs rollback <id>`;
+- try a crash: kill the process after the stop and run `runs list`, `runs show <id>`, then `runs resume <id>` or `runs undo <id>`;
 - after a failure, read the outcome and `runs show <id>`, and attach `runs/<runId>/run.log` and `plan.json` when you report it.
 
 The live check scripts the maintainer runs before a release (an apply, rollback and re-apply on a Windows service and on a Linux script install, with a real package) are the model for a thorough pass.

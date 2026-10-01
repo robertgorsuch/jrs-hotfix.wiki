@@ -14,7 +14,17 @@ Output wraps at 80 columns unless `COLUMNS` is exported. None of these read the 
 
 ## Guided mode
 
-`jrs-hotfix` on its own, in a terminal, opens a menu of eight everyday tasks: apply a hotfix, roll back a hotfix, verify a package, check the server for customizations, list installed hotfixes, record a hotfix applied by hand, recent runs and recovery, settings. The first run detects the installation and asks you to confirm it before the menu is shown. Each entry asks its questions, prints the command line it is about to run and runs that ordinary command, with the same plan, confirmation, run lock and exit code. Path prompts tab-complete. When a run is pending, the menu says so first and entry 7 offers `resume` and `rollback`. Without a terminal, or with `--non-interactive`, `jrs-hotfix` alone prints usage and exits 1.
+`jrs-hotfix` on its own, in a terminal, opens a menu of seven everyday tasks:
+
+1. Apply a hotfix
+2. Undo the latest hotfix
+3. Verify a hotfix package
+4. Check the server for customizations
+5. Show the installed build
+6. Recent runs and recovery
+7. Settings
+
+The first run detects the installation and asks you to confirm it before the menu is shown. Each entry asks its questions, prints the command line it is about to run and runs that ordinary command, with the same plan, confirmation, run lock and exit code. Path prompts tab-complete. When a run is pending, the menu says so first and entry 6 offers `runs resume` and `runs undo`. Without a terminal, `jrs-hotfix` alone prints usage and exits 1. (0.5 had an eighth entry, "Record a hotfix applied by hand", between the installed build and recovery; it went with the ledger in 0.6.)
 
 ## Commands
 
@@ -24,13 +34,13 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 
 | Command | | Purpose |
 |---|---|---|
-| `verify <package.zip>` | R | Read the package and the server; say whether it applies here, what it would replace, add, delete and merge, and print the readme's manual steps. Changes nothing |
-| `apply <package.zip> [--merge <mergeId>] [--on-conflict ask\|mine\|theirs\|fail] [--keep-superseded] [--plan] [--yes]` | M | Print the SHA-256 and ask whether it matches the support portal, then preflight, snapshot, stage, stop, swap, clear the JSP cache, start, wait, record. With a baseline that fits, a merge is prepared first (or `--merge` names one prepared earlier). `--keep-superseded` leaves older libraries the package brings again |
-| `apply <package.zip> --war <in.war> --out <out.war> [--merge <mergeId>]` | H | Make a hotfixed WAR from a WAR; touches no server and writes no ledger entry. The output is the one file written outside the home (0.4.0; 0.3.x also wrote a `.jrs-hotfix.json` record beside it, which nothing read) |
-| `rollback <id> [--cascade] [--plan] [--yes]` | M | Restore the hotfix's snapshot: replaced files come back, added files go, deleted files return. Refused when a later hotfix owns any of the same files unless `--cascade`, which rolls those back first, newest first |
-| `list` | R | The build the webapp states about itself, then every ledger entry with its state (`INSTALLED`, `ROLLED_BACK`, `RECORDED`) and origin |
-| `record <package.zip>` | H | Enter a package that was applied by hand into the ledger as `RECORDED`. Touches nothing on the server; such an entry has no snapshot and cannot be rolled back |
-| `forget <id>` | H | Take an entry out of the ledger, for a webapp redeployed from a WAR under it. The snapshot stays until `runs prune` |
+| `verify <package.zip> [--war <file.war>]` | R | Read the package and the server (or the WAR); say whether it applies here (release, edition, the build the webapp states), what it would replace, add, delete and merge, and print the readme's manual steps. With a baseline that fits, also where the package meets the site's changes (`against this site (N files under the webapp)`, then a table). Changes nothing |
+| `apply <package.zip> [--merge <mergeId>] [--on-conflict ask\|mine\|theirs\|fail] [--keep-superseded] [--plan] [--yes]` | M | Print the SHA-256 and ask whether it matches the support portal, then preflight, snapshot, stage, stop, swap, clear the JSP cache, start, wait, keep the undo. Refused (exit 2) when the webapp states the package's build or a newer one. With a baseline that fits, a merge is prepared first (or `--merge` names one prepared earlier). `--keep-superseded` leaves older libraries the package brings again |
+| `apply <package.zip> --war <in.war> --out <out.war> [--merge <mergeId>]` | H | Make a hotfixed WAR from a WAR; touches no server and leaves the home's undo alone. The output is the one file written outside the home (0.4.0; 0.3.x also wrote a `.jrs-hotfix.json` record beside it, which nothing read) |
+| `rollback [--plan] [--yes]` | M | Undo the latest apply from `undo/`: replaced files come back, added files go, deleted files return. Takes no id. Refused (exit 2) when there is nothing to undo, or when any file changed since the apply, naming the files |
+| `list` | R | `on this server: <release> <edition>, build <b>`, then `can be undone:  <id>, applied <time> by run <runId>`, or `can be undone:  nothing` |
+
+`record <package.zip>`, `forget <id>`, `rollback <id>` and `rollback --cascade` were removed in 0.6.0; a script that passes them gets exit 1. See [Upgrading from 0.5](Compatibility#upgrading-from-05).
 
 ### Customized servers
 
@@ -39,9 +49,10 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 | `baseline list` | R | The baselines in the home, with the build each describes |
 | `baseline add <war \| dir \| package.zip>` | H | Keep the vendor's files as a baseline: the release's WAR (or the directory that holds it, or an unpacked copy), or a hotfix package that is on the server. A hash of every file, and the content of the mergeable ones |
 | `baseline remove <id>` | H | Remove one baseline |
-| `scan [--package <package.zip>] [--war <file.war>]` | R | Compare every file of the webapp (or of a WAR) with the baseline: `vanilla` or `customized: N changed, M added, K removed`, each file with its class. With `--package`, also what the package would meet: replaced, kept or a collision |
+| `scan [--war <file.war>]` | R | Compare every file of the webapp (or of a WAR) with the baseline: `vanilla` or `customized: N changed, M added, K removed`, each file with its class. What a package would meet is `verify <package.zip>`'s job (before 0.6, `scan --package`) |
 | `merge prepare <package.zip> [--on-conflict <rule>] [--war <file.war>]` | H | Decide every file the package ships against the baseline and the site's copy ahead of the outage; write the workspace `merges/<mergeId>/` |
-| `merge status [<mergeId>]` | R | Every file of a merge and its state; exit 0 when none waits for you |
+| `merge list` | R | Every merge in the home |
+| `merge status <mergeId>` | R | Every file of a merge and its state; exit 0 when none waits for you. The merge id is required (0.6.0) |
 | `merge show <mergeId> <path>` | R | What the site changed and what the hotfix changed in one file |
 | `merge resolve <mergeId> <path> --merged [<file>] \| --mine \| --theirs` | H | Install the merged text (the workspace's `merged` file, or `<file>`), keep the server's file, or take the hotfix's. A merged XML file is checked before it is accepted |
 | `merge discard <mergeId>` | H | Remove one merge and its workspace |
@@ -53,13 +64,13 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 | `runs list` | R | Every run, newest first, and how it ended. `PENDING` means it needs recovery |
 | `runs show <id>` | R | The run's record, every step transition and the stored plan's steps: exactly where it stopped |
 | `runs resume <id>` | M | Continue an interrupted run from the step it stopped at |
-| `runs rollback <id>` | M | Undo an interrupted run: compensate every step it completed, newest first |
-| `runs prune [--older-than <days>] [--include-failed]` | H | Remove ended runs and their snapshots older than the cut-off (default 30 days), hotfix baselines older than the newest two, and merges no installed hotfix was applied with. A snapshot referenced by an installed hotfix, anything of a pending run and, without `--include-failed`, anything of a run that failed with exit 4 are kept |
+| `runs undo <id>` | M | Undo an interrupted run: compensate every step it completed, newest first. It undoes a run, not a hotfix. Named `runs rollback <id>` before 0.6; the old name still works, unlisted |
+| `runs prune [--older-than <days>] [--include-failed]` | H | Remove ended runs older than the cut-off (default 30 days), hotfix baselines older than the newest two, and merges other than the one the latest apply was made with. The undo of the latest apply, anything of a pending run and, without `--include-failed`, anything of a run that failed with exit 4 (its snapshot among them) are kept |
 | `settings show` | R | Every setting |
 | `settings set <key> <value>` | H | Change one setting; `""` clears it |
 | `settings detect` | H | Find the installation, confirm each value, write `settings.json` |
 
-`--plan` on `apply` and `rollback` shows the plan and exits 0 without changing anything. `--yes` skips the confirmations, the checksum question included.
+`--plan` on `apply` and `rollback` shows the plan and exits 0 without changing anything. `--yes` answers the confirmations, the checksum question included.
 
 ## Global flags
 
@@ -67,14 +78,15 @@ Allowed before or after the command name.
 
 | Flag | Meaning |
 |---|---|
-| `--home <dir>` | The home: settings, ledger, snapshots, runs and logs live here (default: `<installDir>/jrs-hotfix`, or `jrs-hotfix` beside the WAR for `--war`) |
-| `--yes` | Answer yes to every confirmation. Implies `--non-interactive` |
-| `--non-interactive` | Never prompt. Exit 2 where a confirmation would be needed. It does **not** confirm: pair it with `--yes` for unattended runs |
+| `--home <dir>` | The home: settings, the undo, runs, baselines, merges and logs live here (default: `<installDir>/jrs-hotfix`, or `jrs-hotfix` beside the WAR for `--war`) |
+| `--yes` | Answer yes to every confirmation, for unattended runs. Nothing prompts |
 | `--no-color` | No ANSI colour. `NO_COLOR` is honoured too |
 | `--docs` | Print the documentation page and exit |
+| `-h`, `--help` / `-V`, `--version` | Usage / version |
+
+Without a terminal jrs-hotfix never prompts: a confirmation that `--yes` did not give fails closed with exit 2. `--non-interactive`, which forced that at a terminal, is no longer listed from 0.6.0 but is still accepted, so scripts that pass it keep working.
 
 The status words are glyphs (`✔ ✖ ↻ ↩`) when the output encoding can carry them and the ASCII words (`OK`, `FAIL`, `RETRY`, `UNDO`, `SKIP`) otherwise, chosen automatically. Until 0.3.1 there were also `--ascii`, `--no-pager` (with a built-in pager for `--docs`) and `merge edit` with the setting `merge.tool`; 0.4.0 dropped them, and a script that passes the flags must drop them too.
-| `-h`, `--help` / `-V`, `--version` | Usage / version |
 
 ## Environment variables
 
@@ -97,7 +109,7 @@ The service scripts jrs-hotfix runs (`ctlscript`, `catalina`) receive the ordina
 | **4** | Run failed; rollback incomplete. The message names the files and the snapshot |
 | **5** | Cancelled (Ctrl-C) |
 | **6** | Unsupported input: not an official package, not a supported installation |
-| **8** | A previous run needs recovery first (`runs resume` or `runs rollback`) |
+| **8** | A previous run needs recovery first (`runs resume` or `runs undo`) |
 | **9** | Another jrs-hotfix process holds the run lock |
 
 There is no 7: jrs-hotfix has no signed bundle format. The checksum of an official package is confirmed by you, and that answer is journaled.

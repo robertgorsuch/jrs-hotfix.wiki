@@ -21,7 +21,7 @@ The one call is `GET <baseUrl>/rest_v2/serverInfo`, unauthenticated, while `wait
 - Files under `<tomcatDir>/webapps/<webappName>/` and under the installation, as the package's readme says, and only while the service is stopped. Every replaced or deleted file is in the snapshot first.
 - `<tomcatDir>/work/Catalina/localhost/<webappName>`, the JSP cache, removed after a swap or a restore as the vendor's readme requires.
 - The service, through the controller the settings name: `sc.exe` for a Windows service, `systemctl` for a unit, the `ctlscript` or `catalina` script, or nothing for `manual`. Processes are started with arguments as lists, never through a shell.
-- The home, `<installDir>/jrs-hotfix/`: settings, ledger, runs, snapshots, baselines, merges. Nothing else on the host is written; the unpack directory is never written to.
+- The home, `<installDir>/jrs-hotfix/`: settings, runs and their snapshots, the undo of the latest apply, baselines, merges. Nothing else on the host is written; the unpack directory is never written to.
 
 The readme's manual steps (SQL, properties to add) are printed and saved to `runs/<runId>/notes.txt`; **none of them is run**.
 

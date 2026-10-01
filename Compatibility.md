@@ -31,10 +31,45 @@ The tool was gated live on JasperReports Server 10.0.0 PRO with the cumulative p
 | `systemd` | `systemctl` on `service.name` | Needs `root` or a unit the account may control |
 | `ctlscript` | `service.scriptPath` (`ctlscript.sh stop tomcat`, `start tomcat`) | The bundled installer's script on Linux |
 | `catalina` | `service.scriptPath` (`catalina.sh stop` / `start`, `.bat` on Windows) | JRS leaves non-daemon threads, so the JVM may outlive `catalina stop`: set `service.forceStopAfterSeconds` |
-| `manual` | You | jrs-hotfix tells you once to stop (later, start) Tomcat and polls the processes until it sees the change or the timeout elapses; the swap still only happens while no Tomcat runs. Needs an interactive session: a non-interactive run fails the stop step with a clear message instead of hanging |
+| `manual` | You | jrs-hotfix tells you once to stop (later, start) Tomcat and polls the processes until it sees the change or the timeout elapses; the swap still only happens while no Tomcat runs. Needs an interactive session: a run that may not prompt (no terminal, or `--yes`) fails the stop step with a clear message instead of hanging |
 
 `service.stopTimeoutSeconds` (default 180) bounds every stop; `service.forceStopAfterSeconds` ends the JVM when a script outlives it (script kinds only, off by default).
 
 ## Between releases of jrs-hotfix
 
-A home written by an earlier release is read as it is: `settings.json`, `ledger.json`, the runs, the snapshots and the baselines keep their format, and a newer release adds keys rather than renaming them. To upgrade, unpack the new archive and use it instead of the old one. The release notes under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases) say what each release changed and its known limitations.
+A home written by an earlier release is read as it is: `settings.json`, the runs, the baselines and the merges keep their format, and a newer release adds keys rather than renaming them. The one exception is 0.6, which drops the ledger and converts a 0.5 home once (below). To upgrade, unpack the new archive and use it instead of the old one. The release notes under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases) say what each release changed and its known limitations.
+
+## Upgrading from 0.5
+
+0.6.0 is on `main` and not yet released; this is what changes when it is ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.6.0.md)). 0.6 has no ledger: the build the webapp states is the inventory, and only the latest apply can be undone.
+
+### What scripts must change
+
+These are refused from 0.6.0:
+
+| 0.5 | 0.6 | Exit |
+|---|---|---|
+| `record <package.zip>` | drop it: the build the webapp states is the inventory | 1 |
+| `forget <id>` | drop it: there is nothing to forget | 1 |
+| `rollback <id>` | `rollback` | 1 |
+| `rollback ... --cascade` | `rollback`, once per hotfix to take out, while there is an undo | 1 |
+| `scan --package <package.zip>` | `verify <package.zip>` (with a baseline) | 1 |
+| `merge status` with no id | `merge list` | 1 |
+| `apply` of a package older than the webapp's build | `rollback`, if the newer hotfix is the latest apply | 2 |
+
+`runs rollback <id>` (now `runs undo <id>`) and `--non-interactive` keep working, unlisted. A script that parsed `list` reads two lines now: `on this server: …` and `can be undone:  …`.
+
+### The home is converted once
+
+The first command of 0.6 that changes anything converts a home written by 0.1 to 0.5, under the run lock:
+
+1. The newest hotfix the ledger lists as installed by jrs-hotfix (`INSTALLED`, origin `TOOL`), whose snapshot is there and verifies, becomes `undo/`. Without one, there is nothing to undo.
+2. The snapshot of a run that failed with exit 4 moves into its run directory, `runs/<runId>/<step>/`.
+3. The other snapshots under `snapshots/` are deleted.
+4. `ledger.json` is renamed `ledger.json.0.5`, kept for support and never read again.
+
+The conversion is idempotent, so a crash part-way is finished by the next command. Read-only commands (`list`, `verify`) read the old ledger until then and write nothing.
+
+Before switching, finish an interrupted 0.5 job with 0.5 if it is a rollback, or an apply that had reached its last step: 0.6 refuses those with exit 2 and says so. An apply that 0.5 started and a crash interrupted earlier resumes or is undone with 0.6. A pending run blocks the conversion as it blocks every mutating command (exit 8).
+
+After the conversion, only the hotfix that became `undo/` can be taken out with jrs-hotfix; an older one is a backup's job.

@@ -7,9 +7,10 @@ Every run ends with an outcome (step, cause, affected paths, snapshot, next acti
 | Command | Use it to |
 |---|---|
 | `jrs-hotfix verify <package.zip>` | See what a package would do here and why it would be refused, before any outage |
-| `jrs-hotfix list` | See the build the webapp states about itself and every ledger entry with its state |
+| `jrs-hotfix list` | See the build the webapp states about itself, and what `rollback` would undo |
 | `jrs-hotfix settings show` | See the settings: install and Tomcat directories, webapp, service, probe URL |
 | `jrs-hotfix scan` | See what the site changed in the webapp, given a baseline |
+| `jrs-hotfix merge list` | See every prepared merge and its id |
 | `jrs-hotfix merge status <mergeId>` | See which files of a prepared merge still wait for you |
 | `jrs-hotfix runs list` | See every run and how it ended. `PENDING` means it needs recovery |
 | `jrs-hotfix runs show <id>` | See the run's record, every step transition and the stored plan's steps: exactly where it stopped |
@@ -22,12 +23,12 @@ The run's own log is `runs/<runId>/run.log` in the home, one line per event, red
 |:---:|---|---|
 | **0** | Done | — |
 | **1** | Usage error | Check the command with `--help` |
-| **2** | A check failed before anything changed (preflight, `verify`, a merge that waits for you, a non-interactive run without `--yes`) | Read the message, fix it, run again |
+| **2** | A check failed before anything changed (preflight, `verify`, a merge that waits for you, a confirmation needed without a terminal and without `--yes`, a rollback refused because files changed since the apply) | Read the message, fix it, run again |
 | **3** | A step failed and everything was put back | Fix the cause and run again |
 | **4** | A step failed and rollback is incomplete | Follow the message's next action. See [below](#exit-4-rollback-incomplete) |
 | **5** | Cancelled with Ctrl-C, and put back | — |
 | **6** | Not an official package, or not a supported installation | Nothing changed. See [[Compatibility]] |
-| **8** | An earlier run was interrupted | `jrs-hotfix runs resume <id>` or `jrs-hotfix runs rollback <id>`; the message names both |
+| **8** | An earlier run was interrupted | `jrs-hotfix runs resume <id>` or `jrs-hotfix runs undo <id>`; the message names both |
 | **9** | Another jrs-hotfix run holds the lock | Wait for it. The lock is an OS file lock: if its pid is dead, the OS has released it, so retry |
 
 ## Recovery
@@ -38,20 +39,20 @@ The run's own log is `runs/<runId>/run.log` in the home, one line per event, red
 jrs-hotfix runs list                  # the pending run
 jrs-hotfix runs show <id>             # last transition RUNNING = died mid-step; FAILED = died before compensating
 jrs-hotfix runs resume <id>           # re-check and re-run the interrupted step, then continue
-jrs-hotfix runs rollback <id>         # compensate it and every succeeded step, newest first
+jrs-hotfix runs undo <id>             # compensate it and every succeeded step, newest first
 ```
 
-The menu says so first and its entry 7 offers both. Choose `rollback` when the interrupted step's precheck fails, when you have changed your mind, or when the package is no longer where it was. A resume of a baseline-aware apply uses the same merged files; a run interrupted while the service was down leaves `runs/<runId>/stop-service.stopped` behind, and the resume or rollback starts the service again.
+`runs undo` undoes an interrupted run, not a hotfix; before 0.6 it was named `runs rollback`, which still works. The menu says so first and its entry 6 offers both. Choose `runs undo` when the interrupted step's precheck fails, when you have changed your mind, or when the package is no longer where it was. A resume of a baseline-aware apply uses the same merged files; a run interrupted while the service was down leaves `runs/<runId>/stop-service.stopped` behind, and the resume or undo starts the service again.
 
 A run interrupted at an installation outside the default paths is found again through the home jrs-hotfix remembers it used last; if that is gone too, pass `--home <installDir>/jrs-hotfix` (or set `JRS_HOTFIX_HOME`).
 
 ### Exit 4: rollback incomplete
 
 1. Run `jrs-hotfix runs show <id>` to find the step that is `ROLLBACK_FAILED` and the steps never compensated; the message names the files and the snapshot.
-2. Restore by hand from `snapshots/<runId>/snapshot/payload/…` (the files at their relative paths; `manifest.json` has their hashes) or, after a rollback, from `snapshots/<rollbackRunId>/pre-rollback-<id>/`. Start or stop the service by hand.
+2. Restore by hand from the run's snapshot, `runs/<runId>/snapshot/payload/…` (the files at their relative paths; `manifest.json` has their hashes) or, after a rollback, `runs/<runId>/pre-rollback-<id>/payload/…`. Start or stop the service by hand.
 3. Run `jrs-hotfix verify <package.zip>` and `jrs-hotfix list` before running anything else.
 
-The snapshot of a run that failed with exit 4 is never pruned unless you pass `runs prune --include-failed`.
+Every other run's snapshot goes when the run ends; the snapshot of a run that failed with exit 4 stays in its run directory and is never pruned unless you pass `runs prune --include-failed`.
 
 ## Common errors
 
@@ -59,26 +60,27 @@ The snapshot of a run that failed with exit 4 is never pruned unless you pass `r
 |---|---|---|
 | `no settings found` | No `settings.json` in the home for this installation | `jrs-hotfix settings detect`, or `jrs-hotfix` for the menu; `--home <dir>` if the home is elsewhere |
 | `… is not an official Jaspersoft hotfix package (readme.txt beside jasperserver[-pro].zip, js-install.zip …)` (exit 6) | Not the ZIP as Support published it: unpacked, repacked, or another file | Download the package again and pass it as it is |
-| `checksum not confirmed; nothing has changed` (exit 2) | You answered no, or the run was non-interactive without `--yes` | Compare with the portal and answer yes, or pass `--yes` after checking it yourself |
-| `<id> is already installed` (exit 2) | The ledger has an `INSTALLED` entry for this package | Nothing to do; `rollback <id>` takes it out |
-| `… is already on this server (the webapp states build …) but the ledger does not list it as installed` (exit 2) | The webapp states this package's build, or every file is in place, and no entry says so: it was applied by hand or by another tool | `jrs-hotfix record <package.zip>` |
-| `… older than … which the ledger lists as installed: the webapp was replaced under the ledger (redeployed from a WAR?)` (exit 2) | The webapp states an older build than the newest `INSTALLED` entry | If the webapp is right, `jrs-hotfix forget <id>` for that entry and every later one; if the ledger is right, put the webapp back |
-| `… was applied outside jrs-hotfix: the ledger has no entry for it` (a warning) | The webapp states a newer build than every entry | Record that package (`record`) so the ledger and the superseded-library rule know its files; required before a merge |
-| `… is a web fragment named log4j and the package brings …: Tomcat refuses to deploy a webapp with two fragments of one name` (exit 2) | An older library an earlier hotfix left behind, known to nothing, would sit beside the new one | `jrs-hotfix record` or `baseline add` that earlier hotfix's package, and the jar is deleted as superseded; if it is the site's own, remove it by hand |
+| `checksum not confirmed; nothing has changed` (exit 2) | You answered no, or there was no terminal and no `--yes` | Compare with the portal and answer yes, or pass `--yes` after checking it yourself |
+| `<id> is already installed (the webapp states build …)` (exit 2) | The webapp states this package's build, whoever applied it | Nothing to do. If jrs-hotfix applied it last, `rollback` takes it out |
+| `… is already on this server: every file of the package is in place …` (exit 2) | The webapp states no build, and every file of the package is in place with nothing left to delete | Nothing to do: the outage would change nothing |
+| `the webapp states build …, newer than this package's …: applying it would take the server back` (exit 2) | The package is older than what is on the server | Nothing to apply. To go back, `rollback` if the newer hotfix is the latest apply; otherwise restore from a backup |
+| `N file(s) changed since <id> was applied: …` (exit 2, `rollback`) | The server changed after the hotfix was applied: a redeploy, a file edited by hand, a deleted file back | Nothing was stopped or changed. The files the hotfix replaced are in `undo/payload/` in the home, for putting the server back by hand |
+| `there is nothing to undo` (exit 2, `rollback`) | No hotfix has been applied with jrs-hotfix since the last rollback, or ever in this home | `jrs-hotfix list` shows the build this server states. One level of undo only: an older hotfix is a backup's job |
+| `… is a web fragment named log4j and the package brings …: Tomcat refuses to deploy a webapp with two fragments of one name` (exit 2) | An older library an earlier hotfix left behind (two or more back, or applied by hand), known to no baseline and not in the latest apply's undo record, would sit beside the new one | `jrs-hotfix baseline add` that earlier hotfix's package, and the jar is deleted as superseded; if it is the site's own, remove it by hand |
 | `there is no baseline for …` / `… and there is no baseline for that build` (exit 2) | Baselines exist but none describes the build the webapp states (a hotfix applied by hand whose package was never added) | `jrs-hotfix baseline add <that package.zip>`, or remove the baselines |
 | `baseline … does not fit this installation: only N in 100 of its libraries are in WEB-INF/lib unchanged (x.jar absent, y.jar differs, …)` (exit 2) | Fewer than 95 in 100 of the baseline's jars are on disk unchanged. Dozens differing: the WAR is another cut or edition. One or two: the site removed or replaced them, which counts against the fit | Add the WAR this server was installed from (`baseline add`) or remove the wrong one (`baseline remove <id>`). The message names the first five differing jars (0.5.0) |
 | `changed since the merge was prepared: …` (exit 2) | A file on the server was edited after `merge prepare` | `jrs-hotfix merge discard <mergeId>` and prepare again, or resolve the file again |
 | `apply` refused while a file waits (exit 2) | A merge has a `REVIEW` or `CONFLICT` file | `merge status`, then `merge resolve … --merged \| --mine \| --theirs`, then `apply --merge <mergeId>` |
 | `merge resolve --merged` refused | The text still holds a conflict marker, or the XML is not well-formed, defines a bean, filter, servlet or listener twice, or lost a bean the site added | Edit `merges/<mergeId>/files/<path>/merged` and resolve again, or take `--mine` or `--theirs` |
-| `rollback of <id> is blocked by later hotfixes owning the same files: …` (exit 2) | Last in, first out | Roll those back first, or `--cascade` |
-| a `RECORDED` entry cannot be rolled back | A hotfix applied by hand has no snapshot | Restore its files from your own backup; then `forget <id>` |
+| `this rollback was started by jrs-hotfix 0.5 or earlier` (exit 2), or a 0.5 apply that reached its last step | An interrupted 0.5 job that 0.6 cannot finish | Finish or undo it with 0.5 (`runs resume` or `runs rollback`), then use 0.6. See [Upgrading from 0.5](Compatibility#upgrading-from-05) |
+| exit 1 on `record`, `forget`, `rollback <id>`, `rollback --cascade`, `scan --package` or `merge status` with no id | Removed or changed in 0.6.0 | See the table in [Upgrading from 0.5](Compatibility#upgrading-from-05) |
 | `not enough free space on the volume of …` / `not enough free space for the snapshot` (exit 2) | The home's volume is full | `jrs-hotfix runs prune`, or move the home with `--home` / `JRS_HOTFIX_HOME` to a bigger volume |
 | `service did not stop within Ns` (`ctlscript`, `catalina`) | JRS leaves non-daemon threads, so the JVM outlives the script | Set `service.forceStopAfterSeconds` (for example `60`), or raise `service.stopTimeoutSeconds` |
 | `still locked after the service stop: …` (exit 3) | Another process holds a file under `WEB-INF`; the message names the holder when the scan can see it, and says the scan was blind when it cannot | Stop that process (another Tomcat, an editor, an indexer) and run again |
 | `sc.exe stop … Access is denied` | Not enough rights to control the service | Elevated prompt on Windows; root, sudo or the owning account on Linux |
-| the wait step times out after the start | The server is slow to come up, or `baseUrl` is wrong | Check `<tomcatDir>/logs/catalina.out`; fix `baseUrl` with `settings set`. The files are in place; `list` shows the entry |
+| the wait step times out after the start | The server is slow to come up, or `baseUrl` is wrong | Check `<tomcatDir>/logs/catalina.out`; fix `baseUrl` with `settings set`. The files are in place; `list` shows the build |
 | `the run lock is held by run … (held by pid …)` (exit 9) | Another jrs-hotfix command is running | Wait for it |
-| a pending run blocks every command (exit 8) | An earlier run was killed | `runs resume <id>` or `runs rollback <id>` |
+| a pending run blocks every command (exit 8) | An earlier run was killed | `runs resume <id>` or `runs undo <id>` |
 | `More than one fragment with the name [log4j] was found` in `catalina.out` after an apply made by hand or by 0.3.0 | Two versions of `log4j-jakarta-web` under `WEB-INF/lib` | Remove the older jar; from 0.3.1 on, `apply` deletes it as superseded when the earlier hotfix is known, and refuses otherwise |
 
 ## Windows notes
