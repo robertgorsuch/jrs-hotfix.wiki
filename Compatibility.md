@@ -53,7 +53,7 @@ A home written by an earlier release is read as it is: `settings.json`, the runs
 
 ## What 0.7 changes
 
-0.7.0 is on `main` and not yet released ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.7.0.md)). 0.6.0 was never released on its own, so a 0.5 user meets both: read [Upgrading from 0.5](#upgrading-from-05) as well. A script written for 0.6 needs no change:
+0.7.0 was released on 2026-10-02 ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.7.0.md)). 0.6.0 was never released on its own, so a 0.5 user meets both: read [Upgrading from 0.5](#upgrading-from-05) as well. A script written for 0.6 needs no change:
 
 - **Nothing is refused.** No command or option is removed or renamed; every 0.6 command line keeps working. `--war` takes a directory too, and `apply --war` takes `--generic` and `--install-out`.
 - **Exit 7 is new, from `compare` only**: the inputs differ, or a three-way comparison has conflicts. No other command returns it.
@@ -63,7 +63,7 @@ A home written by an earlier release is read as it is: `settings.json`, the runs
 
 ## Upgrading from 0.5
 
-0.6.0 is on `main` and was never released on its own; its changes ship with 0.7.0 ([0.6.0 release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.6.0.md)). This is what changes from 0.5. 0.6 has no ledger: the build the webapp states is the inventory, and only the latest apply can be undone.
+0.6.0 was never released on its own; its changes ship with 0.7.0 ([0.6.0 release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.6.0.md)). This is what changes from 0.5. 0.6 has no ledger: the build the webapp states is the inventory, and only the latest apply can be undone.
 
 ### What scripts must change
 
