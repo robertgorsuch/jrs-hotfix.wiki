@@ -10,6 +10,8 @@
   - [Rolling back](Operations-and-Workflows#rolling-the-latest-hotfix-back)
   - [Customized servers](Operations-and-Workflows#customized-servers)
   - [A WAR as the target](Operations-and-Workflows#a-war-as-the-target)
+  - [A build host](Operations-and-Workflows#a-build-host)
+  - [Comparing](Operations-and-Workflows#comparing-wars-webapps-and-distributions)
 - [[Diagnostics and Troubleshooting]]
   - [Exit codes](Diagnostics-and-Troubleshooting#exit-codes)
   - [Recovery](Diagnostics-and-Troubleshooting#recovery)
@@ -18,6 +20,7 @@
 - [[Architecture and Safety Model]]
 - [[Security]]
 - [[Compatibility]]
+  - [What 0.7 changes](Compatibility#what-07-changes)
   - [Upgrading from 0.5](Compatibility#upgrading-from-05)
 
 **Contributing**

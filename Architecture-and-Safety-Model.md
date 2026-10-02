@@ -1,8 +1,8 @@
 # Architecture and Safety Model
 
-jrs-hotfix is built so that a server is never left in an unknown or half-changed state. Every change is planned, journaled and reversible. The normative design is [`docs/spec.md`](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/spec.md) (0.1) and [`docs/spec-customized-servers.md`](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/spec-customized-servers.md) (0.2 and 0.3, with a section on where the built tool differs from the design and why) and [`docs/spec-no-ledger.md`](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/spec-no-ledger.md) (0.6: no ledger, one level of undo); decisions are recorded in [`docs/decisions/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/decisions).
+jrs-hotfix is built so that a server is never left in an unknown or half-changed state. Every change is planned, journaled and reversible. The normative design is [`docs/spec.md`](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/spec.md) (0.1) and [`docs/spec-customized-servers.md`](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/spec-customized-servers.md) (0.2 and 0.3, with a section on where the built tool differs from the design and why) and [`docs/spec-no-ledger.md`](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/spec-no-ledger.md) (0.6: no ledger, one level of undo) and [`docs/spec-targets.md`](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/spec-targets.md) (0.7: the installation area, WAR directories, build hosts, `compare`, with sections on each phase as built); decisions are recorded in [`docs/decisions/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/decisions).
 
-jrs-hotfix was split out of [jrsctl](https://github.com/robertgorsuch/jrsctl): its engine, platform layer, snapshots, official-package reader, service steps and guided menu were copied and trimmed, and everything that needed the server's credentials, the database or the vendor's buildomatic was cut. It is one Maven module, one jar, with no SQLite: the journal is a file.
+jrs-hotfix was split out of [jrsctl](https://github.com/robertgorsuch/jrsctl): its engine, platform layer, snapshots, official-package reader, service steps and guided menu were copied and trimmed, and everything that needed the server's credentials, the database or the vendor's buildomatic was cut. (From 0.7 jrs-hotfix patches buildomatic's files as a hotfix ships them, but it never runs buildomatic.) It is one Maven module, one jar, with no SQLite: the journal is a file.
 
 ## Packages
 
@@ -14,9 +14,10 @@ jrs-hotfix was split out of [jrsctl](https://github.com/robertgorsuch/jrsctl): i
 | `state` | `FileJournal` (`run.json` + `journal.jsonl`), stored plans |
 | `snapshot` | Snapshot manifests and payloads, verified as written and before and after a restore |
 | `pkg` | The official package reader: the outer and inner readmes, the file targets, the properties merge for installer-written files, `JarName` for superseded libraries |
-| `hotfix` | The plans: apply, apply to a WAR, rollback of the latest apply; the steps of each phase; the build check; the undo record; owner restore |
+| `hotfix` | The plans: apply, apply to a WAR (with `--install-out`), apply on a build host, rollback of the latest apply; the steps of each phase; the build check; the undo record; owner restore |
 | `service` | Stop, start, wait for the server (the one network call), the companion database |
-| `baseline`, `scan`, `merge`, `war` | Vendor baselines and the view through them, the customization scan, three-way merge (properties by key, text and XML by line, XML checks) and its workspace, WAR streaming |
+| `baseline`, `scan`, `merge`, `war` | Vendor baselines and the view through them, with two areas (`Area`: the webapp, and the installation's `buildomatic/` and `samples/`), the customization scan, three-way merge (properties by key, text and XML by line, XML checks) and its workspace, WAR streaming and webapp directories |
+| `compare` | `compare`'s inputs (WAR, directory, distribution, package, `server`) and its two-way and three-way report, read-only |
 | `app` | picocli commands, the guided menu, the plan printer and progress renderer, the documentation page |
 
 ```mermaid
@@ -44,7 +45,18 @@ Every change is a `Step` with these parts:
 
 Consecutive steps form a **phase**, and every phase boundary is a rollback point. An apply has four: `verify` (nothing mutated), `backup` (snapshot written, server untouched), `apply` (restore the snapshot, restart the service), `record` (its one step, `promote-undo`, "keep the undo", makes the run's snapshot the home's `undo/`; it is idempotent and has no compensation, so a crash in it is resumed). A rollback has one phase, `rollback`, whose last step, `discard-undo`, deletes `undo/`. (Before 0.6 the `record` phase wrote a ledger entry, and a cascaded rollback had one phase per hotfix; [ADR-0001](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/decisions/0001-one-outage-per-cascaded-hotfix.md) is superseded, as there is no cascade.)
 
-Read-only operations (`verify`, `list`, `scan`, `merge list`, `merge status`, `merge show`, `runs list`, `runs show`, `settings show`) are plain functions that return a report. They never run steps. `baseline`, `merge prepare` and `merge resolve` write the home only.
+A build host (0.7.0, `service.kind` `none`) runs the same phases with no service step:
+
+| Phase | Steps | Rollback point |
+|---|---|---|
+| `verify` | `preflight-war` | nothing changed |
+| `backup` | `snapshot` (the installation files only) | snapshot written, nothing changed |
+| `apply` | `stage-files`, `assemble-war`, `check-war`, `atomic-swap`, `swap-war` | the temporary WAR removed, the installation files restored from the snapshot, the WAR put back |
+| `record` | `promote-undo` | as apply, the previous undo kept |
+
+The WAR is assembled beside itself and checked in the `apply` phase, so the phases stay contiguous. `swap-war` records both hashes in the snapshot's `war/war.json` before it moves anything, then moves the old WAR into `war/` in the run's snapshot and the checked one into its place; its compensation moves the old one back. Its rollback is `check-undo`, `restore-snapshot`, `restore-war` and `discard-undo`, with one rollback point: re-apply from the pre-rollback snapshot. `apply --war --install-out` adds `snapshot`, `atomic-swap` and `promote-undo` for the installation tree to the WAR plan, and is rolled back the same way, without `restore-war`.
+
+Read-only operations (`verify`, `list`, `scan`, `compare`, `merge list`, `merge status`, `merge show`, `runs list`, `runs show`, `settings show`) are plain functions that return a report. They never run steps. `baseline`, `merge prepare` and `merge resolve` write the home only.
 
 ### 2. Journal before effect
 
@@ -62,7 +74,7 @@ After a crash, the journal says exactly which step was in flight, so `runs resum
 
 ### 3. Snapshot before change
 
-Every file a step will replace or delete is copied into the run's own directory first, with its hash: `runs/<runId>/snapshot/` for an apply, `runs/<runId>/pre-rollback-<id>/` for a rollback. A manifest is only ever published once its payloads are on stable storage (`Durability`), so a snapshot that is visible after a crash can always roll the run back. Snapshots are verified as they are written and again before and after a restore; a damaged one is refused. File owners are restored with the files.
+Every file a step will replace or delete is copied into the run's own directory first, with its hash: `runs/<runId>/snapshot/` for an apply, `runs/<runId>/pre-rollback-<id>/` for a rollback. A manifest is only ever published once its payloads are on stable storage (`Durability`), so a snapshot that is visible after a crash can always roll the run back. Snapshots are verified as they are written and again before and after a restore; a damaged one is refused. File owners are restored with the files. On a build host the old WAR is moved into the snapshot, not copied: the home is on the distribution's volume by default, so the undo costs no second copy, and a home on another volume needs room for the WAR, which preflight checks.
 
 A run's snapshot lives as long as the run does. When the run ends, an apply's becomes the undo (rule 4) and any other is deleted, except after exit 4, when it is kept for the operator to restore from. 0.5 and earlier kept every snapshot under `snapshots/`.
 
@@ -70,7 +82,7 @@ A run's snapshot lives as long as the run does. When the run ends, an apply's be
 
 jrs-hotfix keeps no registry of hotfixes. The packages are cumulative, and the webapp states its build in `WEB-INF/internal/jasperserver-pro.properties`, so what is installed is read from the server, never remembered: the same build as the package is installed already, a newer one would be taken back, and both are refused before any outage ([Operations and Workflows](Operations-and-Workflows#what-is-installed)). A hotfix applied by hand, or a redeploy, is simply the build the server states.
 
-What jrs-hotfix keeps is `undo/` in the home: the latest apply's snapshot, plus `undo.json`, written once, which names the hotfix (id `JRSHF-<release>-<date>-<time>`, release, edition, build, run, time) and lists every file it wrote or deleted with its hashes before and after, the files the merge kept, and the merge used. The last step of an apply replaces `undo/` with renames on one volume, so a crash at any point converges. `rollback` checks every file against `undo.json` before the service is stopped and refuses if the server changed since the apply; after it, `undo/` is gone and there is nothing to undo. The superseded-library rule reads the baselines and `undo.json`. (Before 0.6 a ledger, `ledger.json`, listed every hotfix with a state; a 0.5 home is converted by the first mutating command of 0.6, see [Upgrading from 0.5](Compatibility#upgrading-from-05).)
+What jrs-hotfix keeps is `undo/` in the home: the latest apply's snapshot, plus `undo.json`, written once, which names the hotfix (id `JRSHF-<release>-<date>-<time>`, release, edition, build, run, time) and lists every file it wrote or deleted with its hashes before and after, the files the merge kept, and the merge used; on a build host it lists the WAR beside the installation files, so the rollback's check refuses a WAR changed since the apply. The last step of an apply replaces `undo/` with renames on one volume, so a crash at any point converges. `rollback` checks every file against `undo.json` before the service is stopped and refuses if the server changed since the apply; after it, `undo/` is gone and there is nothing to undo. The superseded-library rule reads the baselines and `undo.json`. (Before 0.6 a ledger, `ledger.json`, listed every hotfix with a state; a 0.5 home is converted by the first mutating command of 0.6, see [Upgrading from 0.5](Compatibility#upgrading-from-05).)
 
 ### 5. One run at a time
 
@@ -78,7 +90,7 @@ What jrs-hotfix keeps is `undo/` in the home: the latest apply's snapshot, plus 
 
 ### 6. Service stopped for the swap
 
-Every change under `WEB-INF` happens while the service is stopped, on Windows and on Linux. There is no replace-on-restart. jrs-hotfix drives Windows services, systemd units, `ctlscript`, `catalina` and manually managed processes; a stop or start the OS refuses fails the step at once, with the rights needed, instead of waiting for a timeout. A file still locked after the stop is named, with the holding process when the scan can see it.
+Every change under `WEB-INF` happens while the service is stopped, on Windows and on Linux. There is no replace-on-restart. jrs-hotfix drives Windows services, systemd units, `ctlscript`, `catalina` and manually managed processes; a stop or start the OS refuses fails the step at once, with the rights needed, instead of waiting for a timeout. A file still locked after the stop is named, with the holding process when the scan can see it. A build host and a home made for WARs have `service.kind` `none`: no server runs there, and no plan for them has a service step.
 
 ### 7. Plans are inert and fingerprinted
 
@@ -94,7 +106,10 @@ Processes are started with arguments as lists, never as a command string and nev
 |---|---|
 | `apply` | Complete for files, verified by hash: replaced files come back, added files go, deleted and superseded files return; merged files come back byte for byte. The JSP cache is cleared again. The previous `undo/` is left as it was. The readme's manual steps were never run, so there is nothing of them to undo |
 | `rollback` | The files as they were before the rollback are in `pre-rollback-<id>/`; a failed rollback re-applies from them and restarts the service, and `undo/` stays |
-| `apply --war` | The temporary output is removed; the input WAR was never modified |
+| `apply` on a build host | As `apply`, with no service: the temporary WAR is removed, the installation files are restored from the snapshot, and the earlier WAR is put back. `rollback` puts back both the WAR and the installation files, and refuses (exit 2) when either changed since the apply |
+| `apply --war` | The temporary output is removed; the input WAR or directory was never modified |
+| `apply --war --install-out` | Staging and the temporary output are removed and the installation files restored; the input was never modified. After it, `rollback --home <home>` puts the installation tree back; the output WAR stays |
+| `compare` | Nothing to roll back: it changes nothing, and `--out` writes only into a new or empty directory |
 | `baseline`, `merge` | Home only: `baseline remove`, `merge discard` |
 
 ## Retention

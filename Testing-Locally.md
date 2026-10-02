@@ -32,6 +32,22 @@ The command compiles with Error Prone and `-Werror`, then runs only the named un
 
 The unit tests run every plan and step against an in-memory platform: fake file ops, a scripted service controller, a scripted process scan. `HotfixFixture` builds a fake installation and a home; `Packages` builds official-looking packages (both inner zips, a readme with deletions and an "Important" glob, manual SQL notes); `SiteFixture` and `Wars` build customized webapps and WARs for the baseline, scan, merge and WAR tests.
 
+The classes 0.7.0 added, all in tier 1:
+
+| Class | Covers |
+|---|---|
+| `AreaTest` (`baseline`) | The installation's site files and generated files, as measured on 10.0.0 |
+| `InstallationAreaTest` (`hotfix`) | A distribution baseline records the installation; `scan` lists what the site changed under buildomatic; a merge keeps, merges and replaces buildomatic's files as the webapp's, and the rollback undoes it; the installer-written files keep this site's values; a baseline that knows the webapp only says buildomatic is replaced |
+| `BuildHostTest` (`app`) | A build host hotfixed in place and undone; the site's changes in buildomatic and in the WAR kept and merged; the WAR put back when the apply fails after replacing it; the rollback refused when the WAR changed since the apply; `apply --war --install-out` patching an installation tree and undoing it |
+| `CompareTest` (`compare`) | Two webapps; a WAR and its unpacked copy the same; three inputs decided as a merge decides and the result written; properties both changed on other keys merged; a distribution's two areas, compared only where shared; a package read as its two areas; absent or foreign inputs refused; `--show` as a unified diff |
+| `CompareCommandTest` (`app`) | The report and the exit codes, `--out` and a wrong `--out` refused, `--show`, the server against the vendor's WAR |
+
+`WarCommandsTest` gained a deployed webapp turned into a WAR without writing the directory, `--generic`, and `--generic` refused without `--war`; `BaselineStoreTest` a distribution ZIP with the WAR inside and a baseline written before 0.7 read as one without an installation area; `WarFileTest` a webapp directory copied and assembled into a WAR. 0.7.0 added no acceptance class: the build host and `--install-out` are covered through the commands by `BuildHostTest`, which runs them in-process against a fixture distribution in a temporary directory.
+
+```bash
+scripts/fast.sh test AreaTest,InstallationAreaTest,BuildHostTest,CompareTest,CompareCommandTest
+```
+
 ### Tier 2: the acceptance tests
 
 ```bash
@@ -113,7 +129,10 @@ jrs-hotfix --version
 jrs-hotfix --docs
 jrs-hotfix apply --help
 jrs-hotfix apply <package.zip> --war <in.war> --out /tmp/out.war --plan    # the WAR target, with a pristine WAR
+jrs-hotfix compare <in.war> <a webapp directory or another WAR>; echo "exit=$?"   # 0 the same, 7 different
 ```
+
+A build host needs no server either: unpack the vendor's distribution into a scratch directory, run `jrs-hotfix settings detect` there, then `baseline add` the distribution's ZIP and `apply <package.zip> --plan`. Deploying the result with buildomatic is a separate step, never run by jrs-hotfix.
 
 ### 4. Read-only checks against a test server
 
@@ -122,8 +141,8 @@ jrs-hotfix settings detect
 jrs-hotfix settings show
 jrs-hotfix list
 jrs-hotfix verify <package.zip>
-jrs-hotfix baseline add <the release's jasperserver-pro.war>
-jrs-hotfix scan
+jrs-hotfix baseline add <the release's distribution ZIP>             # or its jasperserver-pro.war alone: the webapp only
+jrs-hotfix scan                                          # the webapp, then the installation (buildomatic, samples)
 jrs-hotfix verify <package.zip>                          # now also against the site's changes
 ```
 

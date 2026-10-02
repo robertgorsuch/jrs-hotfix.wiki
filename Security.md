@@ -6,7 +6,7 @@ jrs-hotfix has a small surface: it holds no credentials, it makes one unauthenti
 
 There is no server password, no database section, no secret store and no proxy setting. `settings.json` holds paths, the service, and the probe URL; see [Getting Started](Getting-Started#what-settingsjson-holds). jrs-hotfix never logs in to JasperReports Server.
 
-The installer-written files it merges (`js.jdbc.properties`, `hibernate.properties`, `keystore.init.properties`, `js.quartz.properties`) do hold passwords. The merge keeps this server's values, and the plan names the **keys** it kept, never the values. The files as they were are in the snapshot, with the permissions and owner they had.
+The installer-written files it merges (`js.jdbc.properties`, `hibernate.properties`, `keystore.init.properties`, `js.quartz.properties`) do hold passwords. The merge keeps this server's values, and the plan names the **keys** it kept, never the values. The files as they were are in the snapshot, with the permissions and owner they had. buildomatic's `default_master.properties` holds the database password too; it is the site's own file, and a hotfix never replaces it (0.7.0).
 
 ## Redaction
 
@@ -21,7 +21,8 @@ The one call is `GET <baseUrl>/rest_v2/serverInfo`, unauthenticated, while `wait
 - Files under `<tomcatDir>/webapps/<webappName>/` and under the installation, as the package's readme says, and only while the service is stopped. Every replaced or deleted file is in the snapshot first.
 - `<tomcatDir>/work/Catalina/localhost/<webappName>`, the JSP cache, removed after a swap or a restore as the vendor's readme requires.
 - The service, through the controller the settings name: `sc.exe` for a Windows service, `systemctl` for a unit, the `ctlscript` or `catalina` script, or nothing for `manual`. Processes are started with arguments as lists, never through a shell.
-- The home, `<installDir>/jrs-hotfix/`: settings, runs and their snapshots, the undo of the latest apply, baselines, merges. Nothing else on the host is written; the unpack directory is never written to.
+- On a build host (0.7.0): the distribution's `jasperserver-pro.war`, replaced in place once the hotfixed one is checked, and its `buildomatic/` and `samples/`; there is no service, and buildomatic is never run. With `apply --war --install-out <dir>`, that installation tree, after a snapshot.
+- The home, `<installDir>/jrs-hotfix/`: settings, runs and their snapshots, the undo of the latest apply, baselines, merges. Beyond these, only the output of `apply --war --out` and of `compare --out` is written, and `compare`'s temporary copies of its inputs under the system's temporary directory, removed when it ends; the unpack directory is never written to.
 
 The readme's manual steps (SQL, properties to add) are printed and saved to `runs/<runId>/notes.txt`; **none of them is run**.
 

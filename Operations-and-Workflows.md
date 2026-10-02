@@ -1,6 +1,6 @@
 # Operations and Workflows
 
-Task guides for the commands that change a server. Examples use Linux paths; on Windows, use paths like `C:\Downloads\hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip`. Every command here is also reachable from the guided menu (`jrs-hotfix` on its own), which prints the command line before running it.
+Task guides for the commands that change a server, a WAR or a build host, and for `compare`. Examples use Linux paths; on Windows, use paths like `C:\Downloads\hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip`. Every command here is also reachable from the guided menu (`jrs-hotfix` on its own), which prints the command line before running it.
 
 ## How a mutating run works
 
@@ -112,21 +112,23 @@ There is one level of undo: the latest apply. `rollback` takes no id; its plan n
 - An apply that fails and is undone leaves the previous undo as it was.
 - The restore is per file and idempotent, so a crash mid-restore resumes cleanly. The JSP cache is cleared after it, as after a swap.
 - A merged file (customized servers) is restored byte for byte from the snapshot, like every other file.
+- On a build host the rollback puts the earlier WAR back with the installation files, with no service to stop; the check covers the WAR too. After `apply --war --install-out`, `jrs-hotfix rollback --home <home>` puts the installation tree back; the output WAR stays. See [A build host](#a-build-host) and [A WAR as the target](#a-war-as-the-target).
 
 ---
 
 ## Customized servers
 
-jrs-hotfix can tell what a site changed in the webapp, given the vendor's own files to compare with. They are kept in the home as baselines:
+jrs-hotfix can tell what a site changed in the webapp, and in the installation's `buildomatic/` and `samples/`, given the vendor's own files to compare with. They are kept in the home as baselines:
 
 ```bash
-jrs-hotfix baseline add /opt/jasperreports-server-pro-10.0.0/jasperserver-pro.war   # the release as the vendor shipped it
+jrs-hotfix baseline add /opt/jasperreports-server-pro-10.0.0-bin.zip                # the release: the vendor's distribution, both areas
+jrs-hotfix baseline add /opt/jasperreports-server-pro-10.0.0/jasperserver-pro.war   # or the release's WAR alone: the webapp only
 jrs-hotfix baseline add /tmp/hotfix_JRSPro10.0.0_cumulative_20260428_1437.zip      # a hotfix that is already on the server
 jrs-hotfix baseline list
 jrs-hotfix baseline remove <id>
 ```
 
-The WAR is the one the server was installed from (the directory that holds it, or an unpacked copy, will do). It is read as a stream; the baseline keeps a hash of every file and the content of the files that can be merged: settings, XML and pages. When a hotfix is on the server, its package is needed too, because the files it replaced are the vendor's and not the site's. A baseline must fit the build the webapp states: the release's WAR overlaid with the hotfix baselines up to that build. Every `apply` writes the package's files as the hotfix's baseline, so after the first one you supply nothing.
+The release is best given as the vendor's distribution the server was installed from: its ZIP, or the directory it was unpacked into (`buildomatic/` beside `jasperserver-pro.war`). Its WAR gives the webapp, and its `buildomatic/` and `samples/` the installation (see [The installation area](#the-installation-area)). The WAR alone (the directory that holds it, or an unpacked copy, will do) gives the webapp only. Either is read as a stream; the baseline keeps a hash of every file and the content of the files that can be merged: settings, XML, pages, and buildomatic's scripts and SQL. When a hotfix is on the server, its package is needed too, because the files it replaced are the vendor's and not the site's; a hotfix's baseline holds its `js-install.zip` files as well. A baseline must fit the build the webapp states: the release's WAR overlaid with the hotfix baselines up to that build. Every `apply` writes the package's files as the hotfix's baseline, so after the first one you supply nothing.
 
 ### Scan, and verify against the site
 
@@ -145,13 +147,13 @@ jrs-hotfix verify /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip
 | **G** generated | `scripts/**`, `optimized-scripts/**`, `*.js`, `*.js.map`, `*.css` | never: the package's copy lands, the plan lists the file, the snapshot keeps the site's copy; `merge resolve … --mine` keeps the site's copy instead (0.5.0) |
 | **B** binary | `*.jar`, `*.class`, images, fonts, everything else | never: as G |
 
-Files that differ in line ends only are equal. Files the installer fills in for one server are listed as `INSTALLER` and are not customizations; logs and built scripts are counted, not listed; a deployed `WEB-INF/applicationContext-externalAuth*.xml` is listed under its own heading, "External authentication", because it is the site's own file made from a sample and no package replaces it. Exit 0 either way, 2 when there is no baseline that fits this installation.
+Files that differ in line ends only are equal. Files the installer fills in for one server are listed as `INSTALLER` and are not customizations; logs and built scripts are counted, not listed; a deployed `WEB-INF/applicationContext-externalAuth*.xml` is listed under its own heading, "External authentication", because it is the site's own file made from a sample and no package replaces it. Exit 0 either way, 2 when there is no baseline that fits this installation. When the installation holds `buildomatic/` or `samples/`, a second section follows, `installation (buildomatic, samples): <verdict>`, with the same classes and a `GENERATED` count; with a baseline that knows the webapp only, that line is `installation: not compared; the baseline knows the webapp only`, and names `baseline add <the vendor's distribution>`.
 
-`verify <package.zip>`, whenever a baseline fits, adds what the package would meet here, under `against this site (N files under the webapp)`: a table of the files where the package meets the site's changes (only the site changed it, so it is kept; both changed it, a collision; or the installer wrote it), with each file's class and what the apply would do, and then the counts of the files only the vendor changed (replaced), the new ones and the ones already as the package has them. It takes `--war <file.war>` to judge a WAR instead of the server. Without a baseline, `verify` prints what it always did. (Before 0.6 this was `scan --package`; `scan` no longer takes `--package`.) When the package changes a file under `samples/externalAuth-sample-config`, a warning names each deployed external-authentication file and each sample the package changed: those changes are ported by hand.
+`verify <package.zip>`, whenever a baseline fits, adds what the package would meet here, under `against this site (N files under the webapp)` (`, M under the installation` when the baseline has that area): a table of the files where the package meets the site's changes (only the site changed it, so it is kept; both changed it, a collision; or the installer wrote it), with each file's class and what the apply would do, and then the counts of the files only the vendor changed (replaced), the new ones and the ones already as the package has them. It takes `--war <file.war | dir>` to judge a WAR or a webapp directory instead of the server. Without a baseline, `verify` prints what it always did. (Before 0.6 this was `scan --package`; `scan` no longer takes `--package`.) When the package changes a file under `samples/externalAuth-sample-config`, a warning names each deployed external-authentication file and each sample the package changed: those changes are ported by hand.
 
 ### Apply with a merge
 
-With a baseline that fits, `apply` no longer replaces what the site changed. It first prepares a merge (or you prepare one ahead of the outage), which decides every file the package ships under the webapp:
+With a baseline that fits, `apply` no longer replaces what the site changed. It first prepares a merge (or you prepare one ahead of the outage), which decides every file the package ships under the webapp, and under `buildomatic/` and `samples/` when the baseline is the vendor's distribution:
 
 | The file | What happens |
 |---|---|
@@ -182,6 +184,21 @@ The merged files are staged, swapped, snapshotted and rolled back like every oth
 
 `jrs-hotfix runs prune` removes hotfix baselines older than the newest two and merges other than the one the latest apply was made with.
 
+### The installation area
+
+A package's `js-install.zip` files land under the installation, in `buildomatic/` and `samples/`. With a release baseline made from the vendor's distribution, `scan`, `verify`, `merge prepare` and `apply` judge them as they judge the webapp's (0.7.0): paths stay as the package writes them, so the two areas never collide, and the rules of the table above decide each file. The installation is compared only where the installation directory holds `buildomatic/` or `samples/`. The classes there:
+
+| Class | Paths under `buildomatic/` and `samples/` |
+|---|---|
+| **X** reviewed XML | `*.xml`, `*.xsl`, `*.xsd` (Ant builds, configuration templates) |
+| **P** properties | `*.properties` |
+| **T** text, merged by line | `*.sh`, `*.bat`, `*.cmd`, `*.sql`, `*.txt`, `*.groovy`, `*.template`, `*.conf`, `*.policy`, `*.json` |
+| **B** binary | everything else |
+
+The files written for this site are never replaced: `buildomatic/default_master.properties`, `buildomatic/keystore.init.properties` (the keystore's location), `buildomatic/bin/js-import-export.sh` (the install's Java) and the sample data sources under `buildomatic/install_resources/export/js-catalog/`. A properties file among them is merged by key with what the hotfix adds; an installer-written script, binary or XML file is kept, with the hotfix's copy in the merge workspace as `theirs`. What buildomatic builds or logs (`build_conf/`, `logs/`, `js-mvn`, `conf_source/iePro/lib/iecp.jar`) is counted, not listed, and never merged. Both lists were measured on the 10.0.0 installer's own buildomatic ([design](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/spec-targets.md#open-points)). Tomcat's own files (`setenv`, `server.xml`, `lib/*.jar`) stay out of scope.
+
+With a baseline that knows the webapp only (the release's WAR alone, or a baseline written by 0.2 to 0.6), the installation's files are replaced as before 0.7, and the plan says so: `N file(s) of the package under the installation (buildomatic, samples) are replaced without being compared: the baseline knows the webapp only`, naming `baseline add <the vendor's distribution>`.
+
 **Without a baseline** nothing of this applies: the package is applied as [above](#applying-a-hotfix), every file it ships is replaced, and only the installer-written files are spared. **With baselines that do not fit** the build the webapp states (a hotfix applied by hand whose package was never added), `apply` is refused with exit 2 rather than run blind; add that package with `baseline add`, or remove the baselines.
 
 ---
@@ -191,14 +208,78 @@ The merged files are staged, swapped, snapshotted and rolled back like every oth
 ```bash
 jrs-hotfix apply /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip \
     --war /build/jasperserver-pro.war --out /build/jasperserver-pro-hotfixed.war
+jrs-hotfix apply /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip \
+    --war /opt/jasperreports-server-pro-10.0.0/apache-tomcat/webapps/jasperserver-pro --out /build/jasperserver-pro-hotfixed.war
 ```
 
 This makes a hotfixed WAR from a WAR and touches no server: no service, no snapshot, no rollback. The input is never modified, and the output is the one file written: what it carries is stated by its own `WEB-INF/internal/jasperserver-pro.properties`, as on a server, and the run's record is under `runs/<runId>/` in the home. (0.3.x also wrote a `<out.war>.jrs-hotfix.json` beside the output; nothing read it, and it can be deleted.) The same merge applies: `scan --war <in.war>` and `merge prepare <package.zip> --war <in.war>` read the site's files from the WAR, and a merge prepared for a WAR is what `apply --war` uses, by itself or with `--merge <mergeId>`.
 
-- The home is `--home` (or `JRS_HOTFIX_HOME`), else `jrs-hotfix` beside the WAR. The baseline of the release goes into that home as for a server; the hotfix's baseline is written by every `apply --war`, so the next hotfix on the output WAR is compared with it.
-- The WAR is unpacked under `<home>/wars/` while it is worked on, one WAR at a time; that copy may be deleted at any time.
-- Files of `js-install.zip` (`buildomatic`, `samples`) are not part of a WAR: the plan says how many were left out, and they are applied on the server the WAR is deployed to.
+- **A directory as the input (0.7.0).** `--war` (and `scan --war`, `verify --war`, `merge prepare --war`) also takes a deployed or exploded webapp directory, which is read and never written. A deployed webapp gives a WAR that carries its configuration: `META-INF/context.xml`, the `META-INF/*-jdbc.xml` files and the installer-written settings files with this site's values, merged with the package's as on a server.
+- **`--generic` (0.7.0).** For an environment that deploys one generic WAR with its own database configuration, `--generic` writes those files as the vendor ships them instead: the package's copy where the package has one, else the release baseline's, and a `*-jdbc.xml` the vendor has none of is left out. Every other change of the site is kept or merged as without it. It needs a release baseline (exit 2 without one), works with `--war` only (exit 1 otherwise), and the plan lists the files it takes from the vendor under `Installer-written files as the vendor ships them (--generic)`.
+- The home is `--home` (or `JRS_HOTFIX_HOME`), else `jrs-hotfix` beside the WAR, and for a deployed webapp beside Tomcat's `webapps/`, never inside it. The baseline of the release goes into that home as for a server; the hotfix's baseline is written by every `apply --war`, so the next hotfix on the output WAR is compared with it. A home made for WARs has `service.kind` `none`; settings written for WARs before 0.7, which named a manual service, are rewritten so.
+- The WAR is unpacked, or the directory copied, under `<home>/wars/` while it is worked on, one at a time; that copy may be deleted at any time.
+- Files of `js-install.zip` (`buildomatic`, `samples`) are not part of a WAR: the plan says how many were left out, and they are applied on the server the WAR is deployed to, unless `--install-out` names a tree for them (below).
 - A WAR has no undo: `apply --war` leaves the home's `undo/` alone. The server that deploys the output states the hotfix's build like any other, and nothing needs to be done there.
+
+### A buildomatic kept elsewhere: `--install-out`
+
+```bash
+jrs-hotfix apply /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip \
+    --war /build/jasperserver-pro.war --out /build/jasperserver-pro-hotfixed.war --install-out /build/js-install
+jrs-hotfix rollback --home /build/jrs-hotfix          # puts the installation tree back; the output WAR stays
+```
+
+`--install-out <dir>` (0.7.0) also applies the package's `buildomatic` and `samples` files to that installation tree, merged with the site's as on a server when the home has the distribution as a baseline, after a snapshot. The plan says `N file(s) of the installation tree are applied in <dir> after a snapshot; jrs-hotfix rollback --home <home> puts them back`. An empty or absent directory receives them as the package has them. The run keeps an undo of the tree in the home, as an apply on a server does, and `jrs-hotfix rollback --home <home>` puts it back; the output WAR stays, as it is yours.
+
+`--install-out` needs `--war` and `--out` (exit 1 otherwise) and a home of its own: in a home whose settings are a server's or a build host's it is refused with exit 2, `<home> is the home of <installDir>, not one for WARs`, since its undo is that installation's. Pass `--home` with a directory of its own, or leave `--home` out.
+
+---
+
+## A build host
+
+```bash
+cd /build/jasperreports-server-pro-10.0.0             # buildomatic/, samples/, jasperserver-pro.war
+jrs-hotfix settings detect
+jrs-hotfix baseline add /tmp/jasperreports-server-pro-10.0.0-bin.zip
+jrs-hotfix apply /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip
+cd buildomatic && ./js-ant deploy-webapp-pro           # as always: jrs-hotfix never runs it
+```
+
+A build host (0.7.0) holds the unpacked distribution, `buildomatic/`, `samples/` and `jasperserver-pro.war`, and deploys to application servers elsewhere; it runs no server. `settings detect` run in the distribution's directory (or with `--home <distribution>/jrs-hotfix`) recognizes one, `buildomatic/` and the WAR with no `webapps/` beside them, and writes settings with `service.kind` `none` (see [Getting Started](Getting-Started#3-connect-to-the-server)). The home is `<distribution>/jrs-hotfix`.
+
+Then `apply` does to the distribution what it does to a server, without a service:
+
+1. **preflight** (`preflight-war`): the build stated inside the WAR fits the package; the distribution is writable; there is free space, and room in the home for the replaced WAR when the home is on another volume.
+2. **snapshot**: the installation files the package replaces or deletes.
+3. **stage** (`stage-files`): both areas, with the merge, as on a server.
+4. **assemble** (`assemble-war`, `check-war`): the new WAR beside the old one, as `apply --war` assembles its output, then checked entry by entry.
+5. **swap** (`atomic-swap`): the `buildomatic` and `samples` files into place.
+6. **replace the WAR** (`swap-war`): the old WAR moves into the run's snapshot, and the checked one takes its name.
+7. **keep the undo** (`promote-undo`): the snapshot, the old WAR in it, becomes `undo/`.
+
+There are no stop, start, JSP-cache or wait steps. With the distribution as a baseline, the site's changes in both areas, the webapp's configuration files inside the WAR and buildomatic's, are kept and merged as on a server. The plan says `no server is touched: <war> is replaced and the installation files under <distribution> are changed in place; deploy the hotfixed WAR with buildomatic (js-ant deploy-webapp-pro), which jrs-hotfix never runs`.
+
+The old WAR is moved into the home, not copied, and is the undo with the installation files: `jrs-hotfix rollback` (steps `check-undo`, `restore-snapshot`, `restore-war`, `discard-undo`) puts both back, after checking that nothing changed since the apply, the WAR included; a WAR changed since is refused with exit 2 like any other file. Deploying is yours: buildomatic's `deploy-webapp-pro` reads the WAR at the distribution's root, and after a rollback the earlier WAR is deployed the same way. `list`, `scan` and `verify` read the WAR the distribution holds.
+
+---
+
+## Comparing WARs, webapps and distributions
+
+```bash
+jrs-hotfix compare /opt/jasperreports-server-pro-10.0.0/jasperserver-pro.war server       # what this site changed
+jrs-hotfix compare test/jasperserver-pro.war prod/jasperserver-pro.war                   # two environments
+jrs-hotfix compare vendor.war site.war hotfix.zip --out /tmp/merged                      # three-way, with the result
+jrs-hotfix compare vendor.war site.war --show WEB-INF/web.xml                            # one file's differences
+```
+
+`compare` (0.7.0) reads any of: a WAR, a webapp directory (exploded or deployed), the vendor's distribution (its ZIP or directory, which brings the webapp and buildomatic), an official hotfix package (its files), or `server`, this home's server. It needs no settings unless one input is `server`, and it changes nothing; inputs are unpacked into temporary directories, which are removed when it ends.
+
+- **Two inputs**: the files that differ or are in only one, each with its class. Files that differ in line ends only are the same; logs and buildomatic's generated configuration are counted, not listed.
+- **Three inputs** (base, mine, theirs): for each file, whether mine changed it, theirs did, both alike, or both differently, which is merged as `merge` merges (properties by key, pages and XML by line) or is a conflict.
+- `--out <dir>` (three inputs only) writes that result into a new or empty directory, one directory per area, with conflict markers where a conflict is. `--show <path>` prints one file's differences instead of the report.
+- An area is compared only when every input has it; otherwise the report says `<area>: not compared, not every input has it`.
+
+It exits **0** when the inputs are the same, and **7**, a warning, when they differ or a three-way comparison has conflicts: the comparison ran, and its report is the result. An input that does not exist is exit 2, one that is not a JasperReports Server webapp, distribution or package exit 6. `compare` is what a site uses to find its customizations between two environments, or to see before an upgrade what its changes meet; `scan` and `verify` stay the hotfix commands' own, narrower forms.
 
 ---
 

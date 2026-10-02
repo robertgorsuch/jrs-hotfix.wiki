@@ -8,10 +8,21 @@ What jrs-hotfix supports, and what it refuses before anything changes.
 |---|---|---|
 | Release | 10.x | The release is read from the `jasperserver-*-<version>.jar` names under `WEB-INF/lib`. A package for another release than the server is refused with exit 2 (`the package is for release X but … is Y`); a WAR or baseline that is not a 10.x webapp is refused with exit 6 |
 | Edition | Commercial (`jasperserver-pro`) | The Community edition is out of scope (decided 2026-09-30): its build file `jasperserver.properties` is not read, it is not tested, and a package for one edition is refused on the other with exit 2 |
-| Application server | Apache Tomcat | Detection knows Tomcat's layout only: `<installDir>/apache-tomcat` with `webapps/<webappName>`, `conf/server.xml` for the port and `work/Catalina/localhost/<webappName>` for the JSP cache. JBoss EAP, WildFly and containers are not supported |
+| Application server | Apache Tomcat | Detection knows Tomcat's layout only: `<installDir>/apache-tomcat` with `webapps/<webappName>`, `conf/server.xml` for the port and `work/Catalina/localhost/<webappName>` for the JSP cache. JBoss EAP, WildFly and containers are not supported. A build host needs no application server (below) |
 | Hotfix packages | Official Jaspersoft cumulative packages | The ZIP as Support publishes it: `readme.txt` plus one or both of `jasperserver-pro.zip` and `js-install.zip`, or the same unpacked. Anything else is refused with exit 6. There is no bundle format of jrs-hotfix's own |
 
-The tool was gated live on JasperReports Server 10.0.0 PRO with the cumulative packages of 2026-04-28 and 2026-07-30, on a Windows service and on a Linux script install.
+The tool was gated live on JasperReports Server 10.0.0 PRO with the cumulative packages of 2026-04-28 and 2026-07-30, on a Windows service and on a Linux script install. The installation area's site and generated files were measured on the 10.0.0 installer's own buildomatic ([design, Open points](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/spec-targets.md#open-points)).
+
+## Targets
+
+| Target | Webapp | Installation (`buildomatic/`, `samples/`) | Service | Undo |
+|---|---|---|---|---|
+| Server | the deployed webapp | the installation directory | stopped and started | yes |
+| WAR to WAR (`--war <in.war>`) | an unpacked copy of the WAR | none, or the tree `--install-out` names (0.7.0) | none | none for the WAR; the `--install-out` tree has one |
+| Webapp to WAR (`--war <dir>`, 0.7.0) | the deployed or exploded directory, read only | as WAR to WAR | none | as WAR to WAR |
+| Build host (0.7.0) | the distribution's `jasperserver-pro.war`, in place | the distribution's `buildomatic/` and `samples/` | none | yes |
+
+A **build host** holds an unpacked distribution, `buildomatic/`, `samples/` and `jasperserver-pro.war` at its root, with no `webapps/`, and deploys with buildomatic to application servers elsewhere. jrs-hotfix never runs buildomatic: `js-ant deploy-webapp-pro` stays the operator's, and it deploys the WAR at the distribution's root, the one jrs-hotfix hotfixes in place (checked in `buildomatic/bin/app-server.xml` of 10.0.0). See [A build host](Operations-and-Workflows#a-build-host).
 
 ## Hosts
 
@@ -32,6 +43,7 @@ The tool was gated live on JasperReports Server 10.0.0 PRO with the cumulative p
 | `ctlscript` | `service.scriptPath` (`ctlscript.sh stop tomcat`, `start tomcat`) | The bundled installer's script on Linux |
 | `catalina` | `service.scriptPath` (`catalina.sh stop` / `start`, `.bat` on Windows) | JRS leaves non-daemon threads, so the JVM may outlive `catalina stop`: set `service.forceStopAfterSeconds` |
 | `manual` | You | jrs-hotfix tells you once to stop (later, start) Tomcat and polls the processes until it sees the change or the timeout elapses; the swap still only happens while no Tomcat runs. Needs an interactive session: a run that may not prompt (no terminal, or `--yes`) fails the stop step with a clear message instead of hanging |
+| `none` | Nothing | A build host, and a home made for WARs (0.7.0): there is no server, and no plan has a service step. `settings detect` writes it for a distribution; the settings wizard does not offer it as a choice |
 
 `service.stopTimeoutSeconds` (default 180) bounds every stop; `service.forceStopAfterSeconds` ends the JVM when a script outlives it (script kinds only, off by default).
 
@@ -39,9 +51,19 @@ The tool was gated live on JasperReports Server 10.0.0 PRO with the cumulative p
 
 A home written by an earlier release is read as it is: `settings.json`, the runs, the baselines and the merges keep their format, and a newer release adds keys rather than renaming them. The one exception is 0.6, which drops the ledger and converts a 0.5 home once (below). To upgrade, unpack the new archive and use it instead of the old one. The release notes under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases) say what each release changed and its known limitations.
 
+## What 0.7 changes
+
+0.7.0 is on `main` and not yet released ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.7.0.md)). 0.6.0 was never released on its own, so a 0.5 user meets both: read [Upgrading from 0.5](#upgrading-from-05) as well. A script written for 0.6 needs no change:
+
+- **Nothing is refused.** No command or option is removed or renamed; every 0.6 command line keeps working. `--war` takes a directory too, and `apply --war` takes `--generic` and `--install-out`.
+- **Exit 7 is new, from `compare` only**: the inputs differ, or a three-way comparison has conflicts. No other command returns it.
+- **Settings of a home made for WARs are rewritten** to `service.kind` `none` (before, a manual service), the first time a `--war` command uses that home; their rollback has no service step. A server's own settings are never rewritten.
+- **Baselines written by 0.2 to 0.6 have no installation area.** They are read as they are, and know the webapp only: the installation's files are replaced as in 0.6, and the plan says so and names `baseline add <the vendor's distribution>`, which adds it.
+- `scan` prints the installation as a second section, and `verify`'s header counts the installation's files after the webapp's, when the baseline has that area.
+
 ## Upgrading from 0.5
 
-0.6.0 is on `main` and not yet released; this is what changes when it is ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.6.0.md)). 0.6 has no ledger: the build the webapp states is the inventory, and only the latest apply can be undone.
+0.6.0 is on `main` and was never released on its own; its changes ship with 0.7.0 ([0.6.0 release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.6.0.md)). This is what changes from 0.5. 0.6 has no ledger: the build the webapp states is the inventory, and only the latest apply can be undone.
 
 ### What scripts must change
 

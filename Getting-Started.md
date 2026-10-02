@@ -4,7 +4,7 @@ From download to the first `verify` in about ten minutes.
 
 ## Before you start
 
-- **Run jrs-hotfix on the JasperReports Server host.** Only the WAR target (`apply --war`, `scan --war`, `merge prepare --war`) works anywhere; see [A WAR as the target](Operations-and-Workflows#a-war-as-the-target).
+- **Run jrs-hotfix on the JasperReports Server host.** The exceptions need no server at all: the WAR target (`apply --war`, `scan --war`, `merge prepare --war`), which works anywhere, see [A WAR as the target](Operations-and-Workflows#a-war-as-the-target); a build host, which holds the unpacked distribution and deploys with buildomatic, see [A build host](Operations-and-Workflows#a-build-host); and `compare` over WARs, directories and packages.
 - **Use the account that owns the installation.** On Linux, the user that installed JasperReports Server and runs its Tomcat, or `root` when a systemd unit controls it. On Windows, an elevated Command Prompt.
 - **Have the package as Jaspersoft Support published it**: a `.zip` holding `readme.txt` plus one or both of `jasperserver-pro.zip` (paths under the webapp) and `js-install.zip` (paths under the installation). Do not unpack or repack it. Note the checksum shown on the support portal: `apply` prints the file's SHA-256 and asks whether they match.
 - **Platforms:** Windows or Linux on x86-64, JasperReports Server 10.x Commercial edition on Apache Tomcat. Anything else is refused with exit 6 before anything changes; see [[Compatibility]].
@@ -69,6 +69,8 @@ The release is read from the `jasperserver-*-<version>.jar` names under `WEB-INF
 
 To change one value later, use the menu's entry 7 or `jrs-hotfix settings set <key> <value>`; `jrs-hotfix settings show` prints them all.
 
+**On a build host.** `settings detect` run in the directory of an unpacked distribution (or with `--home <distribution>\jrs-hotfix`) recognizes one by `buildomatic/` and `jasperserver-pro.war` with no `webapps/` beside them, says `a build host: <dir> holds buildomatic and jasperserver-pro.war, and no server`, asks `Set it up as a build host? (no: look for a server instead) [Y/n]` at a terminal, and writes settings with `service.kind` `none`: the installation is the distribution, and the webapp is a copy of its WAR under the home. Settings that exist already are replaced only after you agree, or with `--yes`. See [A build host](Operations-and-Workflows#a-build-host).
+
 ### What `settings.json` holds
 
 | Key | Meaning | Default |
@@ -76,7 +78,7 @@ To change one value later, use the menu's entry 7 or `jrs-hotfix settings set <k
 | `installDir` | JRS installation root | detected |
 | `tomcatDir` | Tomcat root | `<installDir>/apache-tomcat` |
 | `webappName` | `jasperserver-pro` or `jasperserver` | detected from `webapps/` |
-| `service.kind` | `windows-service`, `systemd`, `ctlscript`, `catalina`, `manual` | detected |
+| `service.kind` | `windows-service`, `systemd`, `ctlscript`, `catalina`, `manual`, or `none` on a build host and in a home made for WARs | detected |
 | `service.name` | service name (windows-service, systemd) | detected |
 | `service.scriptPath` | script path (ctlscript, catalina) | detected |
 | `service.stopTimeoutSeconds` | how long a stop may take | 180 |
@@ -106,7 +108,7 @@ can be undone:  nothing
 
 ## Where jrs-hotfix keeps its files
 
-Everything is kept in one directory, the **home**: `<installDir>/jrs-hotfix/`. One home per installation, so the undo belongs to the server it undoes and the snapshots sit on the same volume as the webapp, which makes a restore a rename. `--home <dir>` or `JRS_HOTFIX_HOME` overrides it, for tests, for an installation on a read-only volume, and for the WAR target (where the default is `jrs-hotfix` beside the WAR).
+Everything is kept in one directory, the **home**: `<installDir>/jrs-hotfix/`. One home per installation, so the undo belongs to the server it undoes and the snapshots sit on the same volume as the webapp, which makes a restore a rename. `--home <dir>` or `JRS_HOTFIX_HOME` overrides it, for tests, for an installation on a read-only volume, and for the WAR target (where the default is `jrs-hotfix` beside the WAR, and for a deployed webapp beside Tomcat's `webapps/`, never inside it). On a build host the home is `<distribution>/jrs-hotfix`.
 
 | Path | Contents |
 |---|---|
@@ -116,11 +118,12 @@ Everything is kept in one directory, the **home**: `<installDir>/jrs-hotfix/`. O
 | `runs/<runId>/staging/` | The payload extracted before the outage; removed at the end |
 | `runs/<runId>/stop-service.stopped` | Marker: this run stopped the service |
 | `runs/<runId>/<step>/` | The run's snapshot while the run lasts (an apply's `snapshot/`, a rollback's `pre-rollback-<id>/`): `manifest.json` and the replaced and deleted files at their relative paths. When the run ends an apply's becomes the undo and any other is deleted; after exit 4 it stays |
-| `undo/undo.json` | What the latest apply did: the hotfix, and every file it wrote or deleted with its hash before and after |
-| `undo/manifest.json`, `undo/payload/…` | The latest apply's snapshot, until the next apply replaces it or a rollback uses it up |
-| `baselines/<id>/` | The vendor's files: a hash for every file of a release's WAR or of a hotfix, and the content of the mergeable ones |
+| `runs/<runId>/snapshot/war/` | On a build host: the earlier WAR, moved there by the step `swap-war`, and `war.json` with its hash and the hotfixed one's |
+| `undo/undo.json` | What the latest apply did: the hotfix, and every file it wrote or deleted with its hash before and after (on a build host, the WAR too) |
+| `undo/manifest.json`, `undo/payload/…`, `undo/war/` | The latest apply's snapshot, and on a build host the WAR it replaced, until the next apply replaces it or a rollback uses it up |
+| `baselines/<id>/` | The vendor's files: a hash for every file of a release (its WAR, and with the distribution its `buildomatic/` and `samples/`) or of a hotfix, and the content of the mergeable ones |
 | `merges/<mergeId>/` | A prepared merge: `merge.json`, `report.txt`, and `files/<path>/base|mine|theirs|merged` for each file that needed a merge |
-| `wars/webapps/<name>/` | The unpacked copy of the WAR being worked on (`--war`); may be deleted at any time |
+| `wars/webapps/<name>/` | The copy of the WAR or webapp directory being worked on (`--war`), or of a build host's WAR; may be deleted at any time |
 
 0.5 and earlier also kept `ledger.json` and `snapshots/`; 0.6 converts such a home once (see [Upgrading from 0.5](Compatibility#upgrading-from-05)).
 
@@ -128,5 +131,5 @@ Back the home up along with the server. A run interrupted at an installation out
 
 ## Next
 
-- [[Operations and Workflows]]: apply, rollback, customized servers, the WAR target
+- [[Operations and Workflows]]: apply, rollback, customized servers, the WAR target, build hosts, `compare`
 - [[CLI Command Reference]]: every command and flag

@@ -34,10 +34,10 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 
 | Command | | Purpose |
 |---|---|---|
-| `verify <package.zip> [--war <file.war>]` | R | Read the package and the server (or the WAR); say whether it applies here (release, edition, the build the webapp states), what it would replace, add, delete and merge, and print the readme's manual steps. With a baseline that fits, also where the package meets the site's changes (`against this site (N files under the webapp)`, then a table). Changes nothing |
-| `apply <package.zip> [--merge <mergeId>] [--on-conflict ask\|mine\|theirs\|fail] [--keep-superseded] [--plan] [--yes]` | M | Print the SHA-256 and ask whether it matches the support portal, then preflight, snapshot, stage, stop, swap, clear the JSP cache, start, wait, keep the undo. Refused (exit 2) when the webapp states the package's build or a newer one. With a baseline that fits, a merge is prepared first (or `--merge` names one prepared earlier). `--keep-superseded` leaves older libraries the package brings again |
-| `apply <package.zip> --war <in.war> --out <out.war> [--merge <mergeId>]` | H | Make a hotfixed WAR from a WAR; touches no server and leaves the home's undo alone. The output is the one file written outside the home (0.4.0; 0.3.x also wrote a `.jrs-hotfix.json` record beside it, which nothing read) |
-| `rollback [--plan] [--yes]` | M | Undo the latest apply from `undo/`: replaced files come back, added files go, deleted files return. Takes no id. Refused (exit 2) when there is nothing to undo, or when any file changed since the apply, naming the files |
+| `verify <package.zip> [--war <file.war \| dir>]` | R | Read the package and the server (or the WAR or webapp directory); say whether it applies here (release, edition, the build the webapp states), what it would replace, add, delete and merge, and print the readme's manual steps. With a baseline that fits, also where the package meets the site's changes (`against this site (N files under the webapp)`, with `, M under the installation` when the baseline has that area, then a table). Changes nothing |
+| `apply <package.zip> [--merge <mergeId>] [--on-conflict ask\|mine\|theirs\|fail] [--keep-superseded] [--plan] [--yes]` | M | Print the SHA-256 and ask whether it matches the support portal, then preflight, snapshot, stage, stop, swap, clear the JSP cache, start, wait, keep the undo. Refused (exit 2) when the webapp states the package's build or a newer one. With a baseline that fits, a merge is prepared first (or `--merge` names one prepared earlier). `--keep-superseded` leaves older libraries the package brings again. On a build host (`service.kind` `none`): the WAR hotfixed in place and `buildomatic`/`samples` swapped, with no service steps (0.7.0) |
+| `apply <package.zip> --war <in.war \| dir> --out <out.war> [--install-out <dir>] [--merge <mergeId>] [--generic]` | H | Make a hotfixed WAR from a WAR, or from a deployed or exploded webapp directory (0.7.0), which is never written; touches no server and leaves the home's undo alone. The output is the one file written outside the home (0.4.0; 0.3.x also wrote a `.jrs-hotfix.json` record beside it, which nothing read). `--generic` writes the vendor's `META-INF/context.xml`, `*-jdbc.xml` and installer-written settings instead of the site's; it needs a release baseline (0.7.0). `--install-out <dir>` also applies the package's `buildomatic` and `samples` files to that tree after a snapshot, with an undo in the home; refused (exit 2) in a home that is a server's or a build host's (0.7.0; **M** for that tree) |
+| `rollback [--plan] [--yes]` | M | Undo the latest apply from `undo/`: replaced files come back, added files go, deleted files return; on a build host the WAR too, with no service to stop; in a home of `--install-out`, the installation tree. Takes no id. Refused (exit 2) when there is nothing to undo, or when any file changed since the apply, naming the files |
 | `list` | R | `on this server: <release> <edition>, build <b>`, then `can be undone:  <id>, applied <time> by run <runId>`, or `can be undone:  nothing` |
 
 `record <package.zip>`, `forget <id>`, `rollback <id>` and `rollback --cascade` were removed in 0.6.0; a script that passes them gets exit 1. See [Upgrading from 0.5](Compatibility#upgrading-from-05).
@@ -47,15 +47,21 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 | Command | | Purpose |
 |---|---|---|
 | `baseline list` | R | The baselines in the home, with the build each describes |
-| `baseline add <war \| dir \| package.zip>` | H | Keep the vendor's files as a baseline: the release's WAR (or the directory that holds it, or an unpacked copy), or a hotfix package that is on the server. A hash of every file, and the content of the mergeable ones |
+| `baseline add <war \| dir \| package.zip>` | H | Keep the vendor's files as a baseline: the vendor's distribution (its ZIP or directory), which gives the webapp and `buildomatic/` and `samples/` (0.7.0); the release's WAR (or the directory that holds it, or an unpacked copy), which gives the webapp only; or a hotfix package that is on the server. A hash of every file, and the content of the mergeable ones |
 | `baseline remove <id>` | H | Remove one baseline |
-| `scan [--war <file.war>]` | R | Compare every file of the webapp (or of a WAR) with the baseline: `vanilla` or `customized: N changed, M added, K removed`, each file with its class. What a package would meet is `verify <package.zip>`'s job (before 0.6, `scan --package`) |
-| `merge prepare <package.zip> [--on-conflict <rule>] [--war <file.war>]` | H | Decide every file the package ships against the baseline and the site's copy ahead of the outage; write the workspace `merges/<mergeId>/` |
+| `scan [--war <file.war \| dir>]` | R | Compare every file of the webapp (or of a WAR or webapp directory) with the baseline: `vanilla` or `customized: N changed, M added, K removed`, each file with its class; then the installation (`buildomatic`, `samples`) as a second section when the baseline has it (0.7.0). What a package would meet is `verify <package.zip>`'s job (before 0.6, `scan --package`) |
+| `merge prepare <package.zip> [--on-conflict <rule>] [--war <file.war \| dir>]` | H | Decide every file the package ships, under the webapp and, with a distribution baseline, under the installation, against the baseline and the site's copy ahead of the outage; write the workspace `merges/<mergeId>/` |
 | `merge list` | R | Every merge in the home |
 | `merge status <mergeId>` | R | Every file of a merge and its state; exit 0 when none waits for you. The merge id is required (0.6.0) |
 | `merge show <mergeId> <path>` | R | What the site changed and what the hotfix changed in one file |
 | `merge resolve <mergeId> <path> --merged [<file>] \| --mine \| --theirs` | H | Install the merged text (the workspace's `merged` file, or `<file>`), keep the server's file, or take the hotfix's. A merged XML file is checked before it is accepted |
 | `merge discard <mergeId>` | H | Remove one merge and its workspace |
+
+### Comparing
+
+| Command | | Purpose |
+|---|---|---|
+| `compare <a> <b> [<c>] [--out <dir>] [--show <path>]` | R | Compare two WARs, webapp directories, distributions (ZIP or directory) or official hotfix packages, or `server` for this home's server; with three, base, mine and theirs, say what the second and the third each changed from the first and merge it as `merge` does. `--out <dir>` (three inputs only) writes the merged result into a new or empty directory; `--show <path>` prints one file's differences. Needs no settings unless an input is `server`. Exit 0 the same, **7** different or conflicts (0.7.0) |
 
 ### Runs and settings
 
@@ -68,7 +74,7 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 | `runs prune [--older-than <days>] [--include-failed]` | H | Remove ended runs older than the cut-off (default 30 days), hotfix baselines older than the newest two, and merges other than the one the latest apply was made with. The undo of the latest apply, anything of a pending run and, without `--include-failed`, anything of a run that failed with exit 4 (its snapshot among them) are kept |
 | `settings show` | R | Every setting |
 | `settings set <key> <value>` | H | Change one setting; `""` clears it |
-| `settings detect` | H | Find the installation, confirm each value, write `settings.json` |
+| `settings detect` | H | Find the installation, confirm each value, write `settings.json`. Run in an unpacked distribution (`buildomatic/` and `jasperserver-pro.war`, no `webapps/`), it writes a build host's settings, `service.kind` `none` (0.7.0) |
 
 `--plan` on `apply` and `rollback` shows the plan and exits 0 without changing anything. `--yes` answers the confirmations, the checksum question included.
 
@@ -78,7 +84,7 @@ Allowed before or after the command name.
 
 | Flag | Meaning |
 |---|---|
-| `--home <dir>` | The home: settings, the undo, runs, baselines, merges and logs live here (default: `<installDir>/jrs-hotfix`, or `jrs-hotfix` beside the WAR for `--war`) |
+| `--home <dir>` | The home: settings, the undo, runs, baselines, merges and logs live here (default: `<installDir>/jrs-hotfix`, `<distribution>/jrs-hotfix` on a build host, or for `--war` `jrs-hotfix` beside the WAR, beside Tomcat's `webapps/` for a deployed webapp) |
 | `--yes` | Answer yes to every confirmation, for unattended runs. Nothing prompts |
 | `--no-color` | No ANSI colour. `NO_COLOR` is honoured too |
 | `--docs` | Print the documentation page and exit |
@@ -109,9 +115,10 @@ The service scripts jrs-hotfix runs (`ctlscript`, `catalina`) receive the ordina
 | **4** | Run failed; rollback incomplete. The message names the files and the snapshot |
 | **5** | Cancelled (Ctrl-C) |
 | **6** | Unsupported input: not an official package, not a supported installation |
+| **7** | `compare` only: the inputs differ, or a three-way comparison has conflicts. A warning, not a failure (0.7.0) |
 | **8** | A previous run needs recovery first (`runs resume` or `runs undo`) |
 | **9** | Another jrs-hotfix process holds the run lock |
 
-There is no 7: jrs-hotfix has no signed bundle format. The checksum of an official package is confirmed by you, and that answer is journaled.
+Before 0.7.0 there was no 7; no other command returns it. jrs-hotfix has no signed bundle format: the checksum of an official package is confirmed by you, and that answer is journaled.
 
 What to do for each code: [Diagnostics and Troubleshooting](Diagnostics-and-Troubleshooting#exit-codes).

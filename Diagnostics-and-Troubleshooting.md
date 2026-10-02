@@ -9,7 +9,8 @@ Every run ends with an outcome (step, cause, affected paths, snapshot, next acti
 | `jrs-hotfix verify <package.zip>` | See what a package would do here and why it would be refused, before any outage |
 | `jrs-hotfix list` | See the build the webapp states about itself, and what `rollback` would undo |
 | `jrs-hotfix settings show` | See the settings: install and Tomcat directories, webapp, service, probe URL |
-| `jrs-hotfix scan` | See what the site changed in the webapp, given a baseline |
+| `jrs-hotfix scan` | See what the site changed in the webapp and in `buildomatic/` and `samples/`, given a baseline |
+| `jrs-hotfix compare <a> <b> [<c>]` | See what differs between two WARs, webapps, distributions or packages, or what two each changed from a third; exit 7 when they differ |
 | `jrs-hotfix merge list` | See every prepared merge and its id |
 | `jrs-hotfix merge status <mergeId>` | See which files of a prepared merge still wait for you |
 | `jrs-hotfix runs list` | See every run and how it ended. `PENDING` means it needs recovery |
@@ -28,6 +29,7 @@ The run's own log is `runs/<runId>/run.log` in the home, one line per event, red
 | **4** | A step failed and rollback is incomplete | Follow the message's next action. See [below](#exit-4-rollback-incomplete) |
 | **5** | Cancelled with Ctrl-C, and put back | — |
 | **6** | Not an official package, or not a supported installation | Nothing changed. See [[Compatibility]] |
+| **7** | `compare` only: the inputs differ, or a three-way comparison has conflicts | Read the report; it is a finding, not a failure. A script that runs `compare` should treat 7 as "different", not as an error |
 | **8** | An earlier run was interrupted | `jrs-hotfix runs resume <id>` or `jrs-hotfix runs undo <id>`; the message names both |
 | **9** | Another jrs-hotfix run holds the lock | Wait for it. The lock is an OS file lock: if its pid is dead, the OS has released it, so retry |
 
@@ -49,7 +51,7 @@ A run interrupted at an installation outside the default paths is found again th
 ### Exit 4: rollback incomplete
 
 1. Run `jrs-hotfix runs show <id>` to find the step that is `ROLLBACK_FAILED` and the steps never compensated; the message names the files and the snapshot.
-2. Restore by hand from the run's snapshot, `runs/<runId>/snapshot/payload/…` (the files at their relative paths; `manifest.json` has their hashes) or, after a rollback, `runs/<runId>/pre-rollback-<id>/payload/…`. Start or stop the service by hand.
+2. Restore by hand from the run's snapshot, `runs/<runId>/snapshot/payload/…` (the files at their relative paths; `manifest.json` has their hashes) or, after a rollback, `runs/<runId>/pre-rollback-<id>/payload/…`. On a build host the earlier WAR is `runs/<runId>/snapshot/war/jasperserver-pro.war` (with `war.json` holding its hash and the hotfixed one's); the message names the move to make. Start or stop the service by hand.
 3. Run `jrs-hotfix verify <package.zip>` and `jrs-hotfix list` before running anything else.
 
 Every other run's snapshot goes when the run ends; the snapshot of a run that failed with exit 4 stays in its run directory and is never pruned unless you pass `runs prune --include-failed`.
@@ -64,17 +66,27 @@ Every other run's snapshot goes when the run ends; the snapshot of a run that fa
 | `<id> is already installed (the webapp states build …)` (exit 2) | The webapp states this package's build, whoever applied it | Nothing to do. If jrs-hotfix applied it last, `rollback` takes it out |
 | `… is already on this server: every file of the package is in place …` (exit 2) | The webapp states no build, and every file of the package is in place with nothing left to delete | Nothing to do: the outage would change nothing |
 | `the webapp states build …, newer than this package's …: applying it would take the server back` (exit 2) | The package is older than what is on the server | Nothing to apply. To go back, `rollback` if the newer hotfix is the latest apply; otherwise restore from a backup |
-| `N file(s) changed since <id> was applied: …` (exit 2, `rollback`) | The server changed after the hotfix was applied: a redeploy, a file edited by hand, a deleted file back | Nothing was stopped or changed. The files the hotfix replaced are in `undo/payload/` in the home, for putting the server back by hand |
+| `N file(s) changed since <id> was applied: …` (exit 2, `rollback`) | The server changed after the hotfix was applied: a redeploy, a file edited by hand, a deleted file back. On a build host the WAR is checked too: `…jasperserver-pro.war is <hash>` means the WAR was replaced or rebuilt since the apply | Nothing was stopped or changed. The files the hotfix replaced are in `undo/payload/` in the home (on a build host the earlier WAR in `undo/war/`), for putting things back by hand |
 | `there is nothing to undo` (exit 2, `rollback`) | No hotfix has been applied with jrs-hotfix since the last rollback, or ever in this home | `jrs-hotfix list` shows the build this server states. One level of undo only: an older hotfix is a backup's job |
 | `… is a web fragment named log4j and the package brings …: Tomcat refuses to deploy a webapp with two fragments of one name` (exit 2) | An older library an earlier hotfix left behind (two or more back, or applied by hand), known to no baseline and not in the latest apply's undo record, would sit beside the new one | `jrs-hotfix baseline add` that earlier hotfix's package, and the jar is deleted as superseded; if it is the site's own, remove it by hand |
 | `there is no baseline for …` / `… and there is no baseline for that build` (exit 2) | Baselines exist but none describes the build the webapp states (a hotfix applied by hand whose package was never added) | `jrs-hotfix baseline add <that package.zip>`, or remove the baselines |
 | `baseline … does not fit this installation: only N in 100 of its libraries are in WEB-INF/lib unchanged (x.jar absent, y.jar differs, …)` (exit 2) | Fewer than 95 in 100 of the baseline's jars are on disk unchanged. Dozens differing: the WAR is another cut or edition. One or two: the site removed or replaced them, which counts against the fit | Add the WAR this server was installed from (`baseline add`) or remove the wrong one (`baseline remove <id>`). The message names the first five differing jars (0.5.0) |
+| `N file(s) of the package under the installation (buildomatic, samples) are replaced without being compared: the baseline knows the webapp only` (a warning in the plan), or `installation: not compared` in `scan` | The release baseline is the WAR alone, or was written before 0.7, so it has no installation area | `jrs-hotfix baseline add <the vendor's distribution ZIP or directory>`; the next merge keeps what the site changed there too |
+| `<home> is the home of <installDir>, not one for WARs` (exit 2, `apply --war … --install-out`) | The home given (or found) is a server's or a build host's, whose undo the installation tree's would replace | Pass `--home` with a directory of its own for this WAR, or leave `--home` out |
+| `--generic is for a WAR target: it needs --war and --out` / `--install-out is for a WAR target: it needs --war and --out` (exit 1) | The option was given to an apply on a server or a build host, whose configuration and installation tree are its own | Drop the option, or add `--war` and `--out` |
+| `--generic takes the vendor's copies of the installer-written files from the release baseline, and …` (exit 2) | `--generic` with no release baseline that fits | `jrs-hotfix baseline add` the release's WAR or distribution in the WAR's home |
+| `--generic needs the vendor's copy of <path>, and the baseline keeps only its hash` (exit 2) | The baseline knows the file but kept no content of it | Add the vendor's WAR again with `jrs-hotfix baseline add` |
+| `these settings name no server and <dist>/jasperserver-pro.war does not exist` (exit 2) | Build-host settings (`service.kind` `none`), and the distribution's WAR is gone or was moved | For a WAR, pass `--war` and `--out`; for a build host, run `jrs-hotfix settings detect` in the distribution's directory |
+| `settings exist already in <home>` (exit 2, `settings detect` on a build host) | Settings are there already, and you answered no to replacing them, or there was no terminal to ask | Pass `--yes` to replace them, or change one with `jrs-hotfix settings set` |
+| `<input> cannot be compared: it is neither a WAR, a distribution nor an official hotfix package` (exit 6, `compare`), or `… it holds neither WEB-INF nor buildomatic or samples` for a directory | The input is not a JasperReports Server webapp, distribution or package | Name a WAR, a webapp directory, a distribution (its ZIP or directory), an official hotfix package, or `server` |
+| `there are no settings, so there is no server to compare` (exit 2, `compare … server`) | `server` was named and the home has no settings | `jrs-hotfix settings detect`, or name a WAR or a directory instead |
+| `--out writes a three-way result: it needs three inputs` (exit 1), `<dir> exists and is not empty` (exit 2) | `compare --out` with two inputs, or into a directory that holds files | Give three inputs, and name a new or empty directory |
 | `changed since the merge was prepared: …` (exit 2) | A file on the server was edited after `merge prepare` | `jrs-hotfix merge discard <mergeId>` and prepare again, or resolve the file again |
 | `apply` refused while a file waits (exit 2) | A merge has a `REVIEW` or `CONFLICT` file | `merge status`, then `merge resolve … --merged \| --mine \| --theirs`, then `apply --merge <mergeId>` |
 | `merge resolve --merged` refused | The text still holds a conflict marker, or the XML is not well-formed, defines a bean, filter, servlet or listener twice, or lost a bean the site added | Edit `merges/<mergeId>/files/<path>/merged` and resolve again, or take `--mine` or `--theirs` |
 | `this rollback was started by jrs-hotfix 0.5 or earlier` (exit 2), or a 0.5 apply that reached its last step | An interrupted 0.5 job that 0.6 cannot finish | Finish or undo it with 0.5 (`runs resume` or `runs rollback`), then use 0.6. See [Upgrading from 0.5](Compatibility#upgrading-from-05) |
 | exit 1 on `record`, `forget`, `rollback <id>`, `rollback --cascade`, `scan --package` or `merge status` with no id | Removed or changed in 0.6.0 | See the table in [Upgrading from 0.5](Compatibility#upgrading-from-05) |
-| `not enough free space on the volume of …` / `not enough free space for the snapshot` (exit 2) | The home's volume is full | `jrs-hotfix runs prune`, or move the home with `--home` / `JRS_HOTFIX_HOME` to a bigger volume |
+| `not enough free space on the volume of …` / `not enough free space for the snapshot` (exit 2) | The home's volume is full. On a build host whose home is on another volume than the distribution, the replaced WAR needs room there too (`the replaced WAR` in the message) | `jrs-hotfix runs prune`, or move the home with `--home` / `JRS_HOTFIX_HOME` to a bigger volume |
 | `service did not stop within Ns` (`ctlscript`, `catalina`) | JRS leaves non-daemon threads, so the JVM outlives the script | Set `service.forceStopAfterSeconds` (for example `60`), or raise `service.stopTimeoutSeconds` |
 | `still locked after the service stop: …` (exit 3) | Another process holds a file under `WEB-INF`; the message names the holder when the scan can see it, and says the scan was blind when it cannot | Stop that process (another Tomcat, an editor, an indexer) and run again |
 | `sc.exe stop … Access is denied` | Not enough rights to control the service | Elevated prompt on Windows; root, sudo or the owning account on Linux |
@@ -98,4 +110,4 @@ jrs-hotfix --version
 jrs-hotfix runs show <id>          # the run's record, transitions and plan
 ```
 
-and `runs/<runId>/run.log` and `runs/<runId>/plan.json` from the home (both redacted; review host names and paths before sharing), plus the package name and the lines of `<tomcatDir>/logs/catalina.out` around the start. Say which OS and service kind, and whether a baseline was in use.
+and `runs/<runId>/run.log` and `runs/<runId>/plan.json` from the home (both redacted; review host names and paths before sharing), plus the package name and the lines of `<tomcatDir>/logs/catalina.out` around the start. Say which OS and service kind (`none` for a build host or a WAR), and whether a baseline was in use and whether it was made from the distribution or the WAR alone.
