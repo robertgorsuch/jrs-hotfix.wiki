@@ -47,4 +47,6 @@ The checksums prove an archive arrived intact, not who built it: there is no cod
 
 ## Reporting
 
-Open an [issue](https://github.com/robertgorsuch/jrs-hotfix/issues) for anything that is not a vulnerability. For a vulnerability, contact the maintainer through the repository rather than filing it in the open.
+Report a vulnerability privately, never in a public issue: [open a private security advisory](https://github.com/robertgorsuch/jrs-hotfix/security/advisories/new) from the repository's **Security** tab, or email the maintainer as [`SECURITY.md`](https://github.com/robertgorsuch/jrs-hotfix/blob/main/SECURITY.md) says. That policy lists the supported versions (the latest release only), what to include, and what is in scope; a vulnerability in JasperReports Server or a hotfix package's content is for Jaspersoft Support.
+
+Anything that is not a vulnerability is an [issue](https://github.com/robertgorsuch/jrs-hotfix/issues/new/choose), through the bug report or feature request form; [`CONTRIBUTING.md`](https://github.com/robertgorsuch/jrs-hotfix/blob/main/CONTRIBUTING.md) says what each asks for and how to propose a change.
