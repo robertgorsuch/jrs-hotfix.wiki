@@ -51,6 +51,16 @@ A **build host** holds an unpacked distribution, `buildomatic/`, `samples/` and 
 
 A home written by an earlier release is read as it is: `settings.json`, the runs, the baselines and the merges keep their format, and a newer release adds keys rather than renaming them. The one exception is 0.6, which drops the ledger and converts a 0.5 home once (below). To upgrade, unpack the new archive and use it instead of the old one. The release notes under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases) say what each release changed and its known limitations.
 
+## What 0.8 changes
+
+0.8.0 was released on 2026-10-05 ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.8.0.md)). A script written for 0.7 needs no change:
+
+- **Nothing is refused that 0.7 accepted, and nothing newly accepted** without the new option. No command or option is removed or renamed.
+- **`apply --allow-older` is new.** It applies a package older than the build the webapp states, which 0.7 refused outright. Without it such a package is refused with exit 2 as before, with or without `--yes`. At a terminal `apply` now asks first ("Apply this older package anyway? [y/N]", default no). A run applied this way stores `allowOlder` with its arguments, so it resumes with the same plan; a run stored by 0.7 has no such key and is read as without the leave.
+- **The menu grew from 7 entries to 11**, keeping 1 to 7 where they were, and asks new questions (see [Guided mode](CLI-Command-Reference#guided-mode)). Nothing should drive the menu by script.
+- **Building from source** with a JDK older than 21 now stops at once with a message saying so. The release archives carry their own Java and are not affected.
+- A home written by 0.7 is read as it is.
+
 ## What 0.7 changes
 
 0.7.0 was released on 2026-10-02 ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.7.0.md)). 0.6.0 was never released on its own, so a 0.5 user meets both: read [Upgrading from 0.5](#upgrading-from-05) as well. A script written for 0.6 needs no change:

@@ -8,12 +8,14 @@
 - **Works offline.** The only network call is an unauthenticated `GET <baseUrl>/rest_v2/serverInfo` while it waits for the server to come back. No downloads, telemetry or update checks. The documentation page is built in (`jrs-hotfix --docs`).
 - **Journaled and reversible.** Each change runs as numbered, idempotent steps. Every step transition is written to the run's journal before it is reported, and a snapshot is taken before any file is touched.
 - **The service is stopped for the swap.** Every change under `WEB-INF` happens while Tomcat is down, on Windows and on Linux. No replace-on-restart.
-- **A command-line tool.** Type `jrs-hotfix` on its own for a guided menu that prints the command it runs for each choice.
+- **A menu or the command line.** Type `jrs-hotfix` on its own for a guided menu that reaches every command and prints the command it runs for each choice; scripts use the commands directly.
 - **Supports** JasperReports Server 10.x, Commercial edition, on Apache Tomcat, Windows or Linux x86-64. See [[Compatibility]].
 
-Current release: [v0.7.0](https://github.com/robertgorsuch/jrs-hotfix/releases/latest) ([notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.7.0.md)); every release's notes are under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases).
+Current release: [v0.8.0](https://github.com/robertgorsuch/jrs-hotfix/releases/latest) ([notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.8.0.md)); every release's notes are under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases).
 
-These pages describe **0.7.0**: the installation's `buildomatic/` and `samples/` kept and merged like the webapp, `--war` on a deployed or exploded webapp and `--generic`, `compare`, build hosts, and `apply --war --install-out`. 0.6.0 was never released on its own, so 0.7.0 also brings its changes ([notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.6.0.md)): no ledger, one level of undo, `runs undo`, `merge list`, and `verify` against the site's changes. Moving from 0.5: [Upgrading from 0.5](Compatibility#upgrading-from-05); what 0.7 adds to that: [What 0.7 changes](Compatibility#what-07-changes).
+These pages describe **0.8.0**: a menu that reaches every command and option and takes you through a merge that waits ([Guided mode](CLI-Command-Reference#guided-mode)), and `apply --allow-older` for a package older than the server's build. What 0.8 changes: [What 0.8 changes](Compatibility#what-08-changes).
+
+0.7.0 brought the installation's `buildomatic/` and `samples/` kept and merged like the webapp, `--war` on a deployed or exploded webapp and `--generic`, `compare`, build hosts, and `apply --war --install-out`. 0.6.0 was never released on its own, so 0.7.0 also brings its changes ([notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.6.0.md)): no ledger, one level of undo, `runs undo`, `merge list`, and `verify` against the site's changes. Moving from 0.5: [Upgrading from 0.5](Compatibility#upgrading-from-05); what 0.7 adds to that: [What 0.7 changes](Compatibility#what-07-changes).
 
 ## Quick start
 
@@ -57,7 +59,7 @@ On Windows, type `bin\jrs-hotfix.cmd` for `jrs-hotfix`. On Linux, type `bin/jrs-
 | [[Architecture and Safety Model]] | Packages, steps and compensation, the journal, the server as the inventory, the undo, the run lock, snapshots and retention |
 | [[Security]] | What the tool reads and touches, the one network call, the checksum question, checking a download |
 | [[Diagnostics and Troubleshooting]] | Exit codes, recovery, common errors, what to send with a report |
-| [[Compatibility]] | Supported versions, editions, application servers, build hosts, service kinds and platforms; what 0.7 changes; upgrading from 0.5 |
+| [[Compatibility]] | Supported versions, editions, application servers, build hosts, service kinds and platforms; what 0.8 and 0.7 change; upgrading from 0.5 |
 | [[Testing Locally]] | The automated test tiers, and trying jrs-hotfix by hand against a test server |
 
 ## Source documents

@@ -14,17 +14,27 @@ Output wraps at 80 columns unless `COLUMNS` is exported. None of these read the 
 
 ## Guided mode
 
-`jrs-hotfix` on its own, in a terminal, opens a menu of seven everyday tasks:
+`jrs-hotfix` on its own, in a terminal, opens a menu that reaches every command (0.8.0; 0.7 had entries 1 to 7):
 
-1. Apply a hotfix
-2. Undo the latest hotfix
-3. Verify a hotfix package
-4. Check the server for customizations
-5. Show the installed build
-6. Recent runs and recovery
-7. Settings
+| Entry | Runs |
+|---|---|
+| 1) Apply a hotfix | `apply <zip>`. Asks, only if you choose to change them, for `--keep-superseded` and `--on-conflict`. If the apply stops on a merge that waits, the menu takes you through it (below) |
+| 2) Undo the latest hotfix | `rollback` |
+| 3) Verify a hotfix package | `verify <zip>` |
+| 4) Check the server for customizations | `scan`; with no baseline that fits, it asks for one (`baseline add`, the vendor's distribution ZIP recommended) and scans again |
+| 5) Show the installed build | `list` |
+| 6) Recent runs and recovery | `runs list`, then `runs resume` or `runs undo` for an interrupted run, and `runs show`; when nothing is pending, `runs prune` |
+| 7) Settings | `settings show`, `set`, `detect` |
+| 8) Hotfix a WAR or webapp directory | `apply --war --out` (asks about `--generic`, `--install-out` and the apply options), `verify --war`, `scan --war`, and "Its merges": the merges in the WAR's own home, prepared with `merge prepare --war` |
+| 9) Compare WARs, webapps, distributions or packages | `compare <a> <b> [<c>]`, with `--show <path>` for one file, or `--out <dir>` for three inputs |
+| 10) Merges | `merge list`, then `status`, `show`, decide one file, `prepare` (asks for `--on-conflict`) or `discard` |
+| 11) Baselines | `baseline list`, then `add` or `remove` |
 
-The first run detects the installation and asks you to confirm it before the menu is shown. Each entry asks its questions, prints the command line it is about to run and runs that ordinary command, with the same plan, confirmation, run lock and exit code. Path prompts tab-complete. When a run is pending, the menu says so first and entry 6 offers `runs resume` and `runs undo`. Without a terminal, `jrs-hotfix` alone prints usage and exits 1. (0.5 had an eighth entry, "Record a hotfix applied by hand", between the installed build and recovery; it went with the ledger in 0.6.)
+The first run detects the installation and asks you to confirm it before the menu is shown. Each entry asks its questions, prints the command line it is about to run and runs that ordinary command, with the same plan, confirmation, run lock and exit code. Path prompts tab-complete. The commands of entry 8 get the options you started the menu with, not the server's home, so their home is the one the command line would use: `--home` if given, else `jrs-hotfix` beside the input.
+
+**A merge that waits.** When entry 1's apply stops (exit 2) because files of its merge wait for a decision, the menu finds that merge (prepared from exactly that package, by its SHA-256), lists the files, and takes each in turn: show what changed (`merge show`), take the merged file, keep the server's file, take the hotfix's, or install a file you merged yourself (`merge resolve --merged <file>`). A decision that is refused, such as a merged file that fails its checks, is asked again; Enter stops and keeps the decisions so far, and entry 10 continues them. Once every file is decided, the menu runs `apply <zip> --merge <id>` again, with `--keep-superseded` if you gave it. Entry 10 decides one file the same way.
+
+When a run is pending, the menu says so first and entry 6 offers `runs resume` and `runs undo`; every entry that would change something refuses and points at entry 6, and the entries that only read stay available. Without a terminal, `jrs-hotfix` alone prints usage and exits 1. (0.5 had an eighth entry, "Record a hotfix applied by hand", between the installed build and recovery; it went with the ledger in 0.6.)
 
 ## Commands
 
@@ -35,7 +45,7 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 | Command | | Purpose |
 |---|---|---|
 | `verify <package.zip> [--war <file.war \| dir>]` | R | Read the package and the server (or the WAR or webapp directory); say whether it applies here (release, edition, the build the webapp states), what it would replace, add, delete and merge, and print the readme's manual steps. With a baseline that fits, also where the package meets the site's changes (`against this site (N files under the webapp)`, with `, M under the installation` when the baseline has that area, then a table). Changes nothing |
-| `apply <package.zip> [--merge <mergeId>] [--on-conflict ask\|mine\|theirs\|fail] [--keep-superseded] [--plan] [--yes]` | M | Print the SHA-256 and ask whether it matches the support portal, then preflight, snapshot, stage, stop, swap, clear the JSP cache, start, wait, keep the undo. Refused (exit 2) when the webapp states the package's build or a newer one. With a baseline that fits, a merge is prepared first (or `--merge` names one prepared earlier). `--keep-superseded` leaves older libraries the package brings again. On a build host (`service.kind` `none`): the WAR hotfixed in place and `buildomatic`/`samples` swapped, with no service steps (0.7.0) |
+| `apply <package.zip> [--merge <mergeId>] [--on-conflict ask\|mine\|theirs\|fail] [--keep-superseded] [--allow-older] [--plan] [--yes]` | M | Print the SHA-256 and ask whether it matches the support portal, then preflight, snapshot, stage, stop, swap, clear the JSP cache, start, wait, keep the undo. Refused (exit 2) when the webapp states the package's build. A package older than the build the webapp states is refused too, unless the operator allows it: at a terminal `apply` asks "Apply this older package anyway? [y/N]", and `--allow-older` gives the leave in a script; `--yes` does not (0.8.0). With a baseline that fits, a merge is prepared first (or `--merge` names one prepared earlier). `--keep-superseded` leaves older libraries the package brings again. On a build host (`service.kind` `none`): the WAR hotfixed in place and `buildomatic`/`samples` swapped, with no service steps (0.7.0) |
 | `apply <package.zip> --war <in.war \| dir> --out <out.war> [--install-out <dir>] [--merge <mergeId>] [--generic]` | H | Make a hotfixed WAR from a WAR, or from a deployed or exploded webapp directory (0.7.0), which is never written; touches no server and leaves the home's undo alone. The output is the one file written outside the home (0.4.0; 0.3.x also wrote a `.jrs-hotfix.json` record beside it, which nothing read). `--generic` writes the vendor's `META-INF/context.xml`, `*-jdbc.xml` and installer-written settings instead of the site's; it needs a release baseline (0.7.0). `--install-out <dir>` also applies the package's `buildomatic` and `samples` files to that tree after a snapshot, with an undo in the home; refused (exit 2) in a home that is a server's or a build host's (0.7.0; **M** for that tree) |
 | `rollback [--plan] [--yes]` | M | Undo the latest apply from `undo/`: replaced files come back, added files go, deleted files return; on a build host the WAR too, with no service to stop; in a home of `--install-out`, the installation tree. Takes no id. Refused (exit 2) when there is nothing to undo, or when any file changed since the apply, naming the files |
 | `list` | R | `on this server: <release> <edition>, build <b>`, then `can be undone:  <id>, applied <time> by run <runId>`, or `can be undone:  nothing` |

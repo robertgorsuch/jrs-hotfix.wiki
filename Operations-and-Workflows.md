@@ -87,7 +87,7 @@ The hotfix packages are cumulative, so the build the webapp states about itself 
 | The webapp states | Result |
 |---|---|
 | the package's build | refused, exit 2: `<id> is already installed (the webapp states build <b>)` |
-| a newer build than the package's | refused, exit 2: applying the package would take the server back. Taking it back is what `rollback` is for |
+| a newer build than the package's | refused, exit 2: applying the package would take the server back. Taking it back is what `rollback` is for. From 0.8.0 the operator can allow it: at a terminal `apply` asks "Apply this older package anyway? [y/N]", and `--allow-older` gives the leave in a script (`--yes` does not). The plan then warns that the server is taken back, that files only the newer build has stay, and that a library the newer build brought may stay beside the package's older one |
 | an older build | the package applies |
 | no build | a warning; a package whose files are all in place already, with nothing left to delete, is refused with exit 2, because the outage would change nothing |
 
@@ -179,6 +179,8 @@ jrs-hotfix apply /tmp/hotfix_JRSPro10.0.0_cumulative_20260730_0457.zip --merge <
 ```
 
 While a file waits for you, `apply` refuses with exit 2 and nothing on the server is touched. The workspace is `merges/<mergeId>/` in the home; `--merged` takes its `files/<path>/merged`, which you edit with your own editor, or the file you name. It is refused while it holds a conflict marker, and an XML file must be well-formed, define no bean, filter, servlet or listener twice (beyond the count the vendor's own file has), and neither bring back a bean the site removed nor lose one the site added. The three sides are plain files under `files/<path>/` (`base`, `mine`, `theirs`), so any merge tool can be pointed at them.
+
+From the menu (0.8.0), you need none of these commands: when entry 1's apply stops on a merge that waits, the menu lists its files and takes each in turn (show, merged, mine, theirs, or a file you merged yourself), then applies again with that merge. Entry 10 decides the files of any merge the same way, and entry 8's "Its merges" those of a WAR. See [Guided mode](CLI-Command-Reference#guided-mode).
 
 The merged files are staged, swapped, snapshotted and rolled back like every other file. The plan is built from the package and the merge alone: a file edited on the server after the merge was prepared stops the apply (exit 2, `changed since the merge was prepared`), and a run that was interrupted resumes with the same merged files. `verify` on the hotfix the latest apply installed says which files were merged and which were kept.
 

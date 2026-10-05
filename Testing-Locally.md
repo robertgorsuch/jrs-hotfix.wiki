@@ -4,7 +4,7 @@ How to test jrs-hotfix on your own machine. Part A is the automated test suite, 
 
 ## Before you start
 
-- **For Part A:** a clone of the repository, JDK 21 and Maven 3.9+ (the Maven Wrapper in the repository is enough). Your default `java` may be older: `scripts/mvn.sh` looks for JDK 21 in the usual places and selects it; set `JRSHOTFIX_JDK` to the JDK 21 home when it is elsewhere.
+- **For Part A:** a clone of the repository, JDK 21 and Maven 3.9+ (the Maven Wrapper in the repository is enough). Your default `java` may be older: `scripts/mvn.sh` looks for JDK 21 in the usual places and selects it; set `JRSHOTFIX_JDK` to the JDK 21 home when it is elsewhere. From 0.8.0 a build run with an older JDK stops at once with `jrs-hotfix builds with JDK 21 or later; set JAVA_HOME to one` (a `maven-enforcer-plugin` rule), where before it failed later in the formatter or with `release version 21 not supported`.
 - **For Part B:** the release archive (no JDK needed), or a jar you built and tested in Part A, and a JasperReports Server 10.x you may change, plus a real cumulative package from Support. **Use a test server, never production.**
 - **Scripts:** on Windows use `scripts\fast.cmd` and `scripts\mvn.cmd` from `cmd`, or `scripts/fast.sh` and `scripts/mvn.sh` from Git Bash. On Linux use the `.sh` scripts.
 
@@ -46,6 +46,19 @@ The classes 0.7.0 added, all in tier 1:
 
 ```bash
 scripts/fast.sh test AreaTest,InstallationAreaTest,BuildHostTest,CompareTest,CompareCommandTest
+```
+
+0.8.0 added no class; its tests went into existing ones, all in tier 1:
+
+| Class | Gained |
+|---|---|
+| `MenuTest` (`app`) | Each of entries 8 to 11; `runs show` and `runs prune`; every changing entry refused while a run is pending; the merge follow-through deciding each file, a refused decision asked again, Enter stopping, and nothing more without a waiting merge; the apply options carried into the apply run again; a WAR's merges in its own home |
+| `MergeCommandsTest` (`app`) | The waiting merge found for exactly the package applied, by its SHA-256, and gone once resolved |
+| `CommandsTest` (`app`) | An older package refused with `--yes`, applied and rolled back with `--allow-older`; at a terminal, declined then accepted; the package's own build never asked about |
+| `PreflightTest`, `ApplyPlanTest` (`hotfix`) | The allowed older package a warning, not a refusal; the package's own build refused even when allowed; `allowOlder` stored with the run's arguments |
+
+```bash
+scripts/fast.sh test MenuTest,MergeCommandsTest,CommandsTest,PreflightTest,ApplyPlanTest
 ```
 
 ### Tier 2: the acceptance tests

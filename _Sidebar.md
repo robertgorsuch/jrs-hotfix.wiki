@@ -4,6 +4,7 @@
 - [[Getting Started]]
   - [Where the files are](Getting-Started#where-jrs-hotfix-keeps-its-files)
 - [[CLI Command Reference]]
+  - [Guided mode (the menu)](CLI-Command-Reference#guided-mode)
 - [[Operations and Workflows]]
   - [Applying a hotfix](Operations-and-Workflows#applying-a-hotfix)
   - [What is installed](Operations-and-Workflows#what-is-installed)
@@ -20,6 +21,7 @@
 - [[Architecture and Safety Model]]
 - [[Security]]
 - [[Compatibility]]
+  - [What 0.8 changes](Compatibility#what-08-changes)
   - [What 0.7 changes](Compatibility#what-07-changes)
   - [Upgrading from 0.5](Compatibility#upgrading-from-05)
 
