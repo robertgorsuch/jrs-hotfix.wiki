@@ -26,6 +26,8 @@
   - [Upgrading from 0.5](Compatibility#upgrading-from-05)
 
 **Contributing**
+- [Contributing guide](https://github.com/robertgorsuch/jrs-hotfix/blob/main/CONTRIBUTING.md)
+- [Security policy](https://github.com/robertgorsuch/jrs-hotfix/blob/main/SECURITY.md)
 - [[Testing Locally]]
 
 **Project**
