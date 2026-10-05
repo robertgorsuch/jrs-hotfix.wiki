@@ -51,6 +51,16 @@ A **build host** holds an unpacked distribution, `buildomatic/`, `samples/` and 
 
 A home written by an earlier release is read as it is: `settings.json`, the runs, the baselines and the merges keep their format, and a newer release adds keys rather than renaming them. The one exception is 0.6, which drops the ledger and converts a 0.5 home once (below). To upgrade, unpack the new archive and use it instead of the old one. The release notes under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases) say what each release changed and its known limitations.
 
+## What 0.9 changes
+
+0.9.0 was released on 2026-10-05 ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.9.0.md)). It answers support engineering's test of 0.8.0. A script written for 0.8 needs no change:
+
+- **Nothing is refused that 0.8 accepted.** Two commands are new: `runs abandon <id>` and `baseline import <home>`.
+- **A home written by 0.9 stays readable by 0.8.1.** A run closed with `runs abandon` is recorded as a failed run (`FAILED`, exit 4) with one key more, `abandoned`; 0.8.1 lists it as `FAILED`, and `runs prune` keeps its snapshot in both, as for a failed run.
+- **The exit-8 message names a third way out**, `runs abandon <id>`, beside `runs resume` and `runs undo`. A script that matched the old wording exactly should match the command names instead.
+- **The menu's prompts changed** (the apply options, the conflict rule as a numbered choice, entry 6's "Close job", entry 8's "Its baselines" and the offer to copy the server's). Nothing should drive the menu by script.
+- Every file written from an archive's names checks that it stays in its directory (CodeQL alert #1). Valid inputs behave as before.
+
 ## What 0.8 changes
 
 0.8.0 was released on 2026-10-05 ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.8.0.md)). A script written for 0.7 needs no change:

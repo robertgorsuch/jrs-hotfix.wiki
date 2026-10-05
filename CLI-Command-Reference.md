@@ -14,27 +14,27 @@ Output wraps at 80 columns unless `COLUMNS` is exported. None of these read the 
 
 ## Guided mode
 
-`jrs-hotfix` on its own, in a terminal, opens a menu that reaches every command (0.8.0; 0.7 had entries 1 to 7):
+`jrs-hotfix` on its own, in a terminal, opens a menu that reaches every command (0.8.0, with 0.9.0's additions; 0.7 had entries 1 to 7):
 
 | Entry | Runs |
 |---|---|
-| 1) Apply a hotfix | `apply <zip>`. Asks, only if you choose to change them, for `--keep-superseded` and `--on-conflict`. If the apply stops on a merge that waits, the menu takes you through it (below) |
+| 1) Apply a hotfix | `apply <zip>`. Says what the two choices most people leave alone are, and asks only if you want to change them: keep the older library versions instead of deleting them (`--keep-superseded`), and what to do with a setting both the site and the hotfix changed (`--on-conflict`, a numbered choice since 0.9.0). If the apply stops on a merge that waits, the menu takes you through it (below) |
 | 2) Undo the latest hotfix | `rollback` |
 | 3) Verify a hotfix package | `verify <zip>` |
 | 4) Check the server for customizations | `scan`; with no baseline that fits, it asks for one (`baseline add`, the vendor's distribution ZIP recommended) and scans again |
 | 5) Show the installed build | `list` |
-| 6) Recent runs and recovery | `runs list`, then `runs resume` or `runs undo` for an interrupted run, and `runs show`; when nothing is pending, `runs prune` |
+| 6) Recent runs and recovery | `runs list`; for an interrupted run, finish it (`runs resume`), undo it (`runs undo`), or close it and keep the server as it is (`runs abandon`, 0.9.0), and `runs show`; when nothing is pending, `runs show` and `runs prune` |
 | 7) Settings | `settings show`, `set`, `detect` |
-| 8) Hotfix a WAR or webapp directory | `apply --war --out` (asks about `--generic`, `--install-out` and the apply options), `verify --war`, `scan --war`, and "Its merges": the merges in the WAR's own home, prepared with `merge prepare --war` |
+| 8) Hotfix a WAR or webapp directory | `apply --war --out` (asks about `--generic`, `--install-out` and the apply options), `verify --war`, `scan --war`, "Its merges" (the merges in the WAR's own home, prepared with `merge prepare --war`) and "Its baselines" (0.9.0). When the WAR's home has no baseline and the server's has, it first offers to copy them (`baseline import`, 0.9.0) |
 | 9) Compare WARs, webapps, distributions or packages | `compare <a> <b> [<c>]`, with `--show <path>` for one file, or `--out <dir>` for three inputs |
 | 10) Merges | `merge list`, then `status`, `show`, decide one file, `prepare` (asks for `--on-conflict`) or `discard` |
-| 11) Baselines | `baseline list`, then `add` or `remove` |
+| 11) Baselines | `baseline list`, then `add` or `remove` (for the server's home; a WAR's are under entry 8) |
 
 The first run detects the installation and asks you to confirm it before the menu is shown. Each entry asks its questions, prints the command line it is about to run and runs that ordinary command, with the same plan, confirmation, run lock and exit code. Path prompts tab-complete. The commands of entry 8 get the options you started the menu with, not the server's home, so their home is the one the command line would use: `--home` if given, else `jrs-hotfix` beside the input.
 
 **A merge that waits.** When entry 1's apply stops (exit 2) because files of its merge wait for a decision, the menu finds that merge (prepared from exactly that package, by its SHA-256), lists the files, and takes each in turn: show what changed (`merge show`), take the merged file, keep the server's file, take the hotfix's, or install a file you merged yourself (`merge resolve --merged <file>`). A decision that is refused, such as a merged file that fails its checks, is asked again; Enter stops and keeps the decisions so far, and entry 10 continues them. Once every file is decided, the menu runs `apply <zip> --merge <id>` again, with `--keep-superseded` if you gave it. Entry 10 decides one file the same way.
 
-When a run is pending, the menu says so first and entry 6 offers `runs resume` and `runs undo`; every entry that would change something refuses and points at entry 6, and the entries that only read stay available. Without a terminal, `jrs-hotfix` alone prints usage and exits 1. (0.5 had an eighth entry, "Record a hotfix applied by hand", between the installed build and recovery; it went with the ledger in 0.6.)
+When a run is pending, the menu says so first and entry 6 offers `runs resume`, `runs undo` and `runs abandon`; every entry that would change the server or its home refuses and points at entry 6, and the entries that only read stay available. The WAR entries work in the WAR's own home, so a run interrupted on the server does not hold them up (0.9.0); one interrupted in the WAR's home is refused by the command, with exit 8. Without a terminal, `jrs-hotfix` alone prints usage and exits 1. (0.5 had an eighth entry, "Record a hotfix applied by hand", between the installed build and recovery; it went with the ledger in 0.6.)
 
 ## Commands
 
@@ -58,6 +58,7 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 |---|---|---|
 | `baseline list` | R | The baselines in the home, with the build each describes |
 | `baseline add <war \| dir \| package.zip>` | H | Keep the vendor's files as a baseline: the vendor's distribution (its ZIP or directory), which gives the webapp and `buildomatic/` and `samples/` (0.7.0); the release's WAR (or the directory that holds it, or an unpacked copy), which gives the webapp only; or a hotfix package that is on the server. A hash of every file, and the content of the mergeable ones |
+| `baseline import <home>` | H | Copy into this home every baseline the other home holds and this one does not, such as the server's into a WAR's own home (0.9.0). Each is built aside and renamed into place; one already here is left. Only reads the other home |
 | `baseline remove <id>` | H | Remove one baseline |
 | `scan [--war <file.war \| dir>]` | R | Compare every file of the webapp (or of a WAR or webapp directory) with the baseline: `vanilla` or `customized: N changed, M added, K removed`, each file with its class; then the installation (`buildomatic`, `samples`) as a second section when the baseline has it (0.7.0). What a package would meet is `verify <package.zip>`'s job (before 0.6, `scan --package`) |
 | `merge prepare <package.zip> [--on-conflict <rule>] [--war <file.war \| dir>]` | H | Decide every file the package ships, under the webapp and, with a distribution baseline, under the installation, against the baseline and the site's copy ahead of the outage; write the workspace `merges/<mergeId>/` |
@@ -81,6 +82,7 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 | `runs show <id>` | R | The run's record, every step transition and the stored plan's steps: exactly where it stopped |
 | `runs resume <id>` | M | Continue an interrupted run from the step it stopped at |
 | `runs undo <id>` | M | Undo an interrupted run: compensate every step it completed, newest first. It undoes a run, not a hotfix. Named `runs rollback <id>` before 0.6; the old name still works, unlisted |
+| `runs abandon <id>` | H | Close an interrupted run without finishing or undoing it, for a server put right another way (0.9.0). Shows the steps it completed and those it did not, warns when the service was left stopped, and asks (or `--yes`). Records the run as ended and changes nothing else: the files stay as they are, the snapshot stays until `runs prune --include-failed`. Shown as `ABANDONED` |
 | `runs prune [--older-than <days>] [--include-failed]` | H | Remove ended runs older than the cut-off (default 30 days), hotfix baselines older than the newest two, and merges other than the one the latest apply was made with. The undo of the latest apply, anything of a pending run and, without `--include-failed`, anything of a run that failed with exit 4 (its snapshot among them) are kept |
 | `settings show` | R | Every setting |
 | `settings set <key> <value>` | H | Change one setting; `""` clears it |
@@ -126,7 +128,7 @@ The service scripts jrs-hotfix runs (`ctlscript`, `catalina`) receive the ordina
 | **5** | Cancelled (Ctrl-C) |
 | **6** | Unsupported input: not an official package, not a supported installation |
 | **7** | `compare` only: the inputs differ, or a three-way comparison has conflicts. A warning, not a failure (0.7.0) |
-| **8** | A previous run needs recovery first (`runs resume` or `runs undo`) |
+| **8** | A previous run needs recovery first (`runs resume`, `runs undo` or `runs abandon`) |
 | **9** | Another jrs-hotfix process holds the run lock |
 
 Before 0.7.0 there was no 7; no other command returns it. jrs-hotfix has no signed bundle format: the checksum of an official package is confirmed by you, and that answer is journaled.

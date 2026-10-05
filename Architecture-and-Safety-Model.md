@@ -70,7 +70,7 @@ PENDING → RUNNING → SUCCEEDED
 
 After a crash, the journal says exactly which step was in flight, so `runs resume` can re-run it and `runs undo` can compensate it. Recovery reads `plan.json` and the journal, verifies the plan fingerprint against the settings and the installed release, and re-executes from the first step without a terminal state; every step re-checks the disk before acting, so re-execution converges. If the journal itself cannot be written, the run stops at once rather than continue unrecorded. Audit facts (the operator confirmed the checksum, a hotfix was applied or rolled back) are journal lines with their own step id.
 
-`run.json` beside it holds the run's record (operation, start, end, state, exit code) and receives a terminal state before the Runner returns.
+`run.json` beside it holds the run's record (operation, start, end, state, exit code) and receives a terminal state before the Runner returns. A run the operator closes with `runs abandon` (0.9.0) receives one without any step running: `FAILED` with exit 4, as a run whose rollback is incomplete, plus `abandoned: true` and a journal line saying so. A release before 0.9 reads it unchanged, and retention treats it as a failed run.
 
 ### 3. Snapshot before change
 
@@ -118,7 +118,7 @@ Processes are started with arguments as lists, never as a command string and nev
 
 - the undo of the latest apply, and its merge;
 - anything of a run pending recovery;
-- without `--include-failed`, anything of a run that failed with exit 4, since the files may still have to be restored from it.
+- without `--include-failed`, anything of a run that failed with exit 4, or that the operator closed with `runs abandon`, since the files may still have to be restored from it.
 
 ## What is confirmed, and journaled
 

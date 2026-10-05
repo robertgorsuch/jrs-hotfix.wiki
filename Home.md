@@ -11,9 +11,11 @@
 - **A menu or the command line.** Type `jrs-hotfix` on its own for a guided menu that reaches every command and prints the command it runs for each choice; scripts use the commands directly.
 - **Supports** JasperReports Server 10.x, Commercial edition, on Apache Tomcat, Windows or Linux x86-64. See [[Compatibility]].
 
-Current release: [v0.8.0](https://github.com/robertgorsuch/jrs-hotfix/releases/latest) ([notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.8.0.md)); every release's notes are under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases).
+Current release: [v0.9.0](https://github.com/robertgorsuch/jrs-hotfix/releases/latest) ([notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.9.0.md)); every release's notes are under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases).
 
-These pages describe **0.8.0**: a menu that reaches every command and option and takes you through a merge that waits ([Guided mode](CLI-Command-Reference#guided-mode)), and `apply --allow-older` for a package older than the server's build. What 0.8 changes: [What 0.8 changes](Compatibility#what-08-changes).
+These pages describe **0.9.0**: closing an interrupted run as it is (`runs abandon`, the menu's "Close job"), a WAR's home that can use the server's baselines (`baseline import`), and what support engineering's test of 0.8.0 found. What 0.9 changes: [What 0.9 changes](Compatibility#what-09-changes).
+
+0.8.0 brought a menu that reaches every command and option and takes you through a merge that waits ([Guided mode](CLI-Command-Reference#guided-mode)), and `apply --allow-older` for a package older than the server's build ([What 0.8 changes](Compatibility#what-08-changes)).
 
 0.7.0 brought the installation's `buildomatic/` and `samples/` kept and merged like the webapp, `--war` on a deployed or exploded webapp and `--generic`, `compare`, build hosts, and `apply --war --install-out`. 0.6.0 was never released on its own, so 0.7.0 also brings its changes ([notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.6.0.md)): no ledger, one level of undo, `runs undo`, `merge list`, and `verify` against the site's changes. Moving from 0.5: [Upgrading from 0.5](Compatibility#upgrading-from-05); what 0.7 adds to that: [What 0.7 changes](Compatibility#what-07-changes).
 
@@ -46,7 +48,7 @@ On Windows, type `bin\jrs-hotfix.cmd` for `jrs-hotfix`. On Linux, type `bin/jrs-
 | Make a hotfixed WAR from a WAR or a deployed webapp | `jrs-hotfix apply <package.zip> --war <in.war \| dir> --out <out.war>` | [Operations and Workflows](Operations-and-Workflows#a-war-as-the-target) |
 | Hotfix a build host, which deploys with buildomatic and runs no server | `jrs-hotfix settings detect` in the distribution, then `jrs-hotfix apply <package.zip>` | [Operations and Workflows](Operations-and-Workflows#a-build-host) |
 | Compare two WARs, webapps or distributions, or see what two each changed from a third | `jrs-hotfix compare <a> <b>` / `compare <base> <mine> <theirs>` | [Operations and Workflows](Operations-and-Workflows#comparing-wars-webapps-and-distributions) |
-| Finish or undo an interrupted run | `jrs-hotfix runs resume <id>` / `runs undo <id>` | [Diagnostics and Troubleshooting](Diagnostics-and-Troubleshooting#recovery) |
+| Finish, undo or close an interrupted run | `jrs-hotfix runs resume <id>` / `runs undo <id>` / `runs abandon <id>` | [Diagnostics and Troubleshooting](Diagnostics-and-Troubleshooting#recovery) |
 | See where jrs-hotfix keeps its data | `<installDir>/jrs-hotfix/` | [Getting Started](Getting-Started#where-jrs-hotfix-keeps-its-files) |
 
 ## Wiki pages
@@ -59,7 +61,7 @@ On Windows, type `bin\jrs-hotfix.cmd` for `jrs-hotfix`. On Linux, type `bin/jrs-
 | [[Architecture and Safety Model]] | Packages, steps and compensation, the journal, the server as the inventory, the undo, the run lock, snapshots and retention |
 | [[Security]] | What the tool reads and touches, the one network call, the checksum question, checking a download |
 | [[Diagnostics and Troubleshooting]] | Exit codes, recovery, common errors, what to send with a report |
-| [[Compatibility]] | Supported versions, editions, application servers, build hosts, service kinds and platforms; what 0.8 and 0.7 change; upgrading from 0.5 |
+| [[Compatibility]] | Supported versions, editions, application servers, build hosts, service kinds and platforms; what 0.9, 0.8 and 0.7 change; upgrading from 0.5 |
 | [[Testing Locally]] | The automated test tiers, and trying jrs-hotfix by hand against a test server |
 
 ## Source documents

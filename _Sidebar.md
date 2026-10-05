@@ -21,6 +21,7 @@
 - [[Architecture and Safety Model]]
 - [[Security]]
 - [[Compatibility]]
+  - [What 0.9 changes](Compatibility#what-09-changes)
   - [What 0.8 changes](Compatibility#what-08-changes)
   - [What 0.7 changes](Compatibility#what-07-changes)
   - [Upgrading from 0.5](Compatibility#upgrading-from-05)

@@ -61,6 +61,20 @@ scripts/fast.sh test AreaTest,InstallationAreaTest,BuildHostTest,CompareTest,Com
 scripts/fast.sh test MenuTest,MergeCommandsTest,CommandsTest,PreflightTest,ApplyPlanTest
 ```
 
+0.9.0 added no class either:
+
+| Class | Gained |
+|---|---|
+| `CommandsTest` (`app`) | `runs abandon` after a run stopped the service: what it shows, nothing touched, recorded as `FAILED`/4 and `abandoned`, `ABANDONED` in `runs list`, kept by `prune`, a second close refused, the next apply running; refused without `--yes` off a terminal and for an unknown run |
+| `WarCommandsTest` (`app`) | A deployed webapp's home with no baseline refused and naming `baseline import`; scanned with the server's baseline once imported |
+| `BaselineStoreTest` (`baseline`) | `importFrom` copying once and leaving both homes readable; names that would escape a baseline refused |
+| `MenuTest` (`app`) | "Close job"; a WAR hotfixed while the server has an interrupted run; the offer to copy the server's baselines, accepted and declined, and "Its baselines"; the reworded apply options |
+| `CompareTest` (`compare`) | A webapp and a distribution whose names climb out refused, with nothing written outside |
+
+```bash
+scripts/fast.sh test CommandsTest,WarCommandsTest,BaselineStoreTest,MenuTest,CompareTest
+```
+
 ### Tier 2: the acceptance tests
 
 ```bash
