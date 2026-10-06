@@ -11,9 +11,9 @@
 - **A menu or the command line.** Type `jrs-hotfix` on its own for a guided menu that reaches every command and prints the command it runs for each choice; scripts use the commands directly.
 - **Supports** JasperReports Server 10.x, Commercial edition, on Apache Tomcat, Windows or Linux x86-64. See [[Compatibility]].
 
-Current release: [v0.9.0](https://github.com/robertgorsuch/jrs-hotfix/releases/latest) ([notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.9.0.md)); every release's notes are under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases).
+Current release: [v0.9.1](https://github.com/robertgorsuch/jrs-hotfix/releases/latest) ([notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.9.1.md)); every release's notes are under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases).
 
-These pages describe **0.9.0**: closing an interrupted run as it is (`runs abandon`, the menu's "Close job"), a WAR's home that can use the server's baselines (`baseline import`), and what support engineering's test of 0.8.0 found. What 0.9 changes: [What 0.9 changes](Compatibility#what-09-changes).
+These pages describe **0.9.1**: closing an interrupted run as it is (`runs abandon`, the menu's "Close job"), a WAR's home that can use the server's baselines (`baseline import`), and the menu taking you through a waiting merge for a WAR as it does for the server (0.9.1). What 0.9 changes: [What 0.9 changes](Compatibility#what-09-changes).
 
 0.8.0 brought a menu that reaches every command and option and takes you through a merge that waits ([Guided mode](CLI-Command-Reference#guided-mode)), and `apply --allow-older` for a package older than the server's build ([What 0.8 changes](Compatibility#what-08-changes)).
 

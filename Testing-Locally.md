@@ -75,6 +75,17 @@ scripts/fast.sh test MenuTest,MergeCommandsTest,CommandsTest,PreflightTest,Apply
 scripts/fast.sh test CommandsTest,WarCommandsTest,BaselineStoreTest,MenuTest,CompareTest
 ```
 
+0.9.1 added no class:
+
+| Class | Gained |
+|---|---|
+| `MenuTest` (`app`) | A WAR's waiting merge decided in the WAR's own home and the WAR hotfixed again with `--generic --merge <id> --keep-superseded`; stopping part way, with where it continues |
+| `WarCommandsTest` (`app`) | On a real `apply --war` that waits, `RootCommand.waitingIn` finding exactly that merge in the WAR's home, and nothing once it is resolved |
+
+```bash
+scripts/fast.sh test MenuTest,WarCommandsTest
+```
+
 ### Tier 2: the acceptance tests
 
 ```bash

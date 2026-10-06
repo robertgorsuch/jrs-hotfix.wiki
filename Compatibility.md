@@ -61,6 +61,10 @@ A home written by an earlier release is read as it is: `settings.json`, the runs
 - **The menu's prompts changed** (the apply options, the conflict rule as a numbered choice, entry 6's "Close job", entry 8's "Its baselines" and the offer to copy the server's). Nothing should drive the menu by script.
 - Every file written from an archive's names checks that it stays in its directory (CodeQL alert #1). Valid inputs behave as before.
 
+### 0.9.1
+
+0.9.1 was released on 2026-10-05 ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.9.1.md)). Only the menu changed: entry 8 follows a WAR's waiting merge through. No command, option, message or exit code changed, and a home is read and written as by 0.9.0.
+
 ## What 0.8 changes
 
 0.8.0 was released on 2026-10-05 ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.8.0.md)). A script written for 0.7 needs no change:

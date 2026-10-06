@@ -14,7 +14,7 @@ Output wraps at 80 columns unless `COLUMNS` is exported. None of these read the 
 
 ## Guided mode
 
-`jrs-hotfix` on its own, in a terminal, opens a menu that reaches every command (0.8.0, with 0.9.0's additions; 0.7 had entries 1 to 7):
+`jrs-hotfix` on its own, in a terminal, opens a menu that reaches every command (0.8.0, with the additions of 0.9.0 and 0.9.1; 0.7 had entries 1 to 7):
 
 | Entry | Runs |
 |---|---|
@@ -25,7 +25,7 @@ Output wraps at 80 columns unless `COLUMNS` is exported. None of these read the 
 | 5) Show the installed build | `list` |
 | 6) Recent runs and recovery | `runs list`; for an interrupted run, finish it (`runs resume`), undo it (`runs undo`), or close it and keep the server as it is (`runs abandon`, 0.9.0), and `runs show`; when nothing is pending, `runs show` and `runs prune` |
 | 7) Settings | `settings show`, `set`, `detect` |
-| 8) Hotfix a WAR or webapp directory | `apply --war --out` (asks about `--generic`, `--install-out` and the apply options), `verify --war`, `scan --war`, "Its merges" (the merges in the WAR's own home, prepared with `merge prepare --war`) and "Its baselines" (0.9.0). When the WAR's home has no baseline and the server's has, it first offers to copy them (`baseline import`, 0.9.0) |
+| 8) Hotfix a WAR or webapp directory | `apply --war --out` (asks about `--generic`, `--install-out` and the apply options), `verify --war`, `scan --war`, "Its merges" (the merges in the WAR's own home, prepared with `merge prepare --war`) and "Its baselines" (0.9.0). When the WAR's home has no baseline and the server's has, it first offers to copy them (`baseline import`, 0.9.0). A hotfix that stops on a merge that waits is followed through in the WAR's home (0.9.1, below) |
 | 9) Compare WARs, webapps, distributions or packages | `compare <a> <b> [<c>]`, with `--show <path>` for one file, or `--out <dir>` for three inputs |
 | 10) Merges | `merge list`, then `status`, `show`, decide one file, `prepare` (asks for `--on-conflict`) or `discard` |
 | 11) Baselines | `baseline list`, then `add` or `remove` (for the server's home; a WAR's are under entry 8) |
@@ -33,6 +33,8 @@ Output wraps at 80 columns unless `COLUMNS` is exported. None of these read the 
 The first run detects the installation and asks you to confirm it before the menu is shown. Each entry asks its questions, prints the command line it is about to run and runs that ordinary command, with the same plan, confirmation, run lock and exit code. Path prompts tab-complete. The commands of entry 8 get the options you started the menu with, not the server's home, so their home is the one the command line would use: `--home` if given, else `jrs-hotfix` beside the input.
 
 **A merge that waits.** When entry 1's apply stops (exit 2) because files of its merge wait for a decision, the menu finds that merge (prepared from exactly that package, by its SHA-256), lists the files, and takes each in turn: show what changed (`merge show`), take the merged file, keep the server's file, take the hotfix's, or install a file you merged yourself (`merge resolve --merged <file>`). A decision that is refused, such as a merged file that fails its checks, is asked again; Enter stops and keeps the decisions so far, and entry 10 continues them. Once every file is decided, the menu runs `apply <zip> --merge <id>` again, with `--keep-superseded` if you gave it. Entry 10 decides one file the same way.
+
+**For a WAR (0.9.1).** When entry 8's "Hotfix it into a new WAR" stops the same way, the menu does the same in the **WAR's own home**, the one `apply --war` uses: `--home` if given, else `JRS_HOTFIX_HOME`, else `jrs-hotfix` beside the WAR. Once every file is decided it offers to run `apply <zip> --war <in> --out <out> --merge <id>` again, with the same `--generic`, `--install-out` and `--keep-superseded`. Enter stops and keeps the decisions; entry 8's "Its merges" continues them. Before 0.9.1 the menu only pointed at "Its merges".
 
 When a run is pending, the menu says so first and entry 6 offers `runs resume`, `runs undo` and `runs abandon`; every entry that would change the server or its home refuses and points at entry 6, and the entries that only read stay available. The WAR entries work in the WAR's own home, so a run interrupted on the server does not hold them up (0.9.0); one interrupted in the WAR's home is refused by the command, with exit 8. Without a terminal, `jrs-hotfix` alone prints usage and exits 1. (0.5 had an eighth entry, "Record a hotfix applied by hand", between the installed build and recovery; it went with the ledger in 0.6.)
 
