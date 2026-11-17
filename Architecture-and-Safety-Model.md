@@ -74,7 +74,7 @@ After a crash, the journal says exactly which step was in flight, so `runs resum
 
 ### 3. Snapshot before change
 
-Every file a step will replace or delete is copied into the run's own directory first, with its hash: `runs/<runId>/snapshot/` for an apply, `runs/<runId>/pre-rollback-<id>/` for a rollback. A manifest is only ever published once its payloads are on stable storage (`Durability`), so a snapshot that is visible after a crash can always roll the run back. Snapshots are verified as they are written and again before and after a restore; a damaged one is refused. File owners are restored with the files. On a build host the old WAR is moved into the snapshot, not copied: the home is on the distribution's volume by default, so the undo costs no second copy, and a home on another volume needs room for the WAR, which preflight checks.
+Every file a step will replace or delete is copied into the run's own directory first, with its hash: `runs/<runId>/snapshot/` for an apply, `runs/<runId>/pre-rollback-<id>/` for a rollback. A manifest is only ever published once its payloads are on stable storage (`Durability`), so a snapshot that is visible after a crash can always roll the run back. On Linux the directory is flushed after each rename as well; on Windows it is not (1.0.0), since a directory cannot be opened there and NTFS journals the rename itself. Snapshots are verified as they are written and again before and after a restore; a damaged one is refused. File owners are restored with the files. On a build host the old WAR is moved into the snapshot, not copied: the home is on the distribution's volume by default, so the undo costs no second copy, and a home on another volume needs room for the WAR, which preflight checks.
 
 A run's snapshot lives as long as the run does. When the run ends, an apply's becomes the undo (rule 4) and any other is deleted, except after exit 4, when it is kept for the operator to restore from. 0.5 and earlier kept every snapshot under `snapshots/`.
 
@@ -86,7 +86,7 @@ What jrs-hotfix keeps is `undo/` in the home: the latest apply's snapshot, plus 
 
 ### 5. One run at a time
 
-`lock` in the home is an OS file lock, so it is released even when the process dies; while held it contains the run id, pid and start time, so a contender can name the holder. A second process exits **9**. A run that never reached a terminal state blocks every mutating command (exit **8**) until it is recovered, so two runs can never interleave steps.
+`lock` in the home is an OS file lock, so it is released even when the process dies; while held it contains the run id, pid and start time, so a contender can name the holder. A second process exits **9**. A run that never reached a terminal state blocks every mutating command (exit **8**) until it is recovered, so two runs can never interleave steps. The lock and that check are taken in the home being written: `settings detect` writing another installation's home takes that home's (1.0.0), and checks again under it that no settings appeared there since it asked. A home that is not a folder is a precheck (exit **2**), and so is a lock that cannot be created by the commands that change a home outside a run.
 
 ### 6. Service stopped for the swap
 

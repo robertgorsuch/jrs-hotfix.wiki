@@ -67,6 +67,8 @@ Detection looks at the command lines of running Tomcat processes, then the vendo
 
 The release is read from the `jasperserver-*-<version>.jar` names under `WEB-INF/lib`, the edition from the webapp name and the pro jars. When the process scan is blind (a JVM whose command line this account cannot read), the tool says so rather than reporting no server.
 
+Run it from any folder, the distribution's `bin` among them: with no settings yet, the settings go to `<installDir>/jrs-hotfix`, and nothing is created where you ran it (1.0.0; 0.9 failed with exit 4 when run from `bin`).
+
 To change one value later, use the menu's entry 7 or `jrs-hotfix settings set <key> <value>`; `jrs-hotfix settings show` prints them all.
 
 **On a build host.** `settings detect` run in the directory of an unpacked distribution (or with `--home <distribution>\jrs-hotfix`) recognizes one by `buildomatic/` and `jasperserver-pro.war` with no `webapps/` beside them, says `a build host: <dir> holds buildomatic and jasperserver-pro.war, and no server`, asks `Set it up as a build host? (no: look for a server instead) [Y/n]` at a terminal, and writes settings with `service.kind` `none`: the installation is the distribution, and the webapp is a copy of its WAR under the home. Settings that exist already are replaced only after you agree, or with `--yes`. See [A build host](Operations-and-Workflows#a-build-host).
@@ -108,7 +110,7 @@ can be undone:  nothing
 
 ## Where jrs-hotfix keeps its files
 
-Everything is kept in one directory, the **home**: `<installDir>/jrs-hotfix/`. One home per installation, so the undo belongs to the server it undoes and the snapshots sit on the same volume as the webapp, which makes a restore a rename. `--home <dir>` or `JRS_HOTFIX_HOME` overrides it, for tests, for an installation on a read-only volume, and for the WAR target (where the default is `jrs-hotfix` beside the WAR, and for a deployed webapp beside Tomcat's `webapps/`, never inside it). On a build host the home is `<distribution>/jrs-hotfix`.
+Everything is kept in one directory, the **home**: `<installDir>/jrs-hotfix/`. One home per installation, so the undo belongs to the server it undoes and the snapshots sit on the same volume as the webapp, which makes a restore a rename. `--home <dir>` or `JRS_HOTFIX_HOME` overrides it, for tests, for an installation on a read-only volume, and for the WAR target (where the default is `jrs-hotfix` beside the WAR, and for a deployed webapp beside Tomcat's `webapps/`, never inside it). On a build host the home is `<distribution>/jrs-hotfix`. With no settings anywhere and no `--home`, a command falls back to `jrs-hotfix` in the folder it was run from; a home that is not a folder (a file, such as the launcher in `bin`, or a dangling link) is refused with exit 2 before anything is written (1.0.0).
 
 | Path | Contents |
 |---|---|

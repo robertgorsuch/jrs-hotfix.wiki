@@ -86,6 +86,19 @@ scripts/fast.sh test CommandsTest,WarCommandsTest,BaselineStoreTest,MenuTest,Com
 scripts/fast.sh test MenuTest,WarCommandsTest
 ```
 
+1.0.0 added no class:
+
+| Class | Gained |
+|---|---|
+| `CommandsTest` (`app`) | `settings detect` with no settings and no `--home` from a folder where `jrs-hotfix` is the launcher, and from one where it does not exist (nothing created); the lock of the home detect writes, both with no settings and with settings found in another home (exit 9); settings written into that home while detect runs (exit 2, kept); the advice for a defaulted home and for the home beside a `--war` input; a dangling link and a path below a file as `--home` (exit 2); the exit 2, 8 and 9 gates for all nine commands that change a home outside a run |
+| `DurabilityTest` (`platform`) | On Windows, directories not opened and the skip logged exactly once; elsewhere, the directory really opened and forced |
+
+`Fixture.runIn(cwd, …)` in `CommandsTest` resolves the `./jrs-hotfix` fallback in a folder of the test's choosing (`Bootstrap.opener(…, cwd)`), so the fallback is tested without changing the JVM's working directory.
+
+```bash
+scripts/fast.sh test CommandsTest,DurabilityTest
+```
+
 ### Tier 2: the acceptance tests
 
 ```bash

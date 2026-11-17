@@ -88,7 +88,7 @@ Key: **R** = read-only · **M** = mutating (plan, confirmation, run lock, journa
 | `runs prune [--older-than <days>] [--include-failed]` | H | Remove ended runs older than the cut-off (default 30 days), hotfix baselines older than the newest two, and merges other than the one the latest apply was made with. The undo of the latest apply, anything of a pending run and, without `--include-failed`, anything of a run that failed with exit 4 (its snapshot among them) are kept |
 | `settings show` | R | Every setting |
 | `settings set <key> <value>` | H | Change one setting; `""` clears it |
-| `settings detect` | H | Find the installation, confirm each value, write `settings.json`. Run in an unpacked distribution (`buildomatic/` and `jasperserver-pro.war`, no `webapps/`), it writes a build host's settings, `service.kind` `none` (0.7.0) |
+| `settings detect` | H | Find the installation, confirm each value, write `settings.json`. Run in an unpacked distribution (`buildomatic/` and `jasperserver-pro.war`, no `webapps/`), it writes a build host's settings, `service.kind` `none` (0.7.0). Without `--home` the settings go to `<installDir>/jrs-hotfix`, under that home's own run lock (1.0.0): exit 9 or 8 there, and settings that appeared there meanwhile are replaced only with `--yes`. With no settings anywhere it works from any folder, the distribution's `bin` among them, and creates nothing in it |
 
 `--plan` on `apply` and `rollback` shows the plan and exits 0 without changing anything. `--yes` answers the confirmations, the checksum question included.
 

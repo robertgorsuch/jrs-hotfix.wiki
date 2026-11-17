@@ -51,6 +51,18 @@ A **build host** holds an unpacked distribution, `buildomatic/`, `samples/` and 
 
 A home written by an earlier release is read as it is: `settings.json`, the runs, the baselines and the merges keep their format, and a newer release adds keys rather than renaming them. The one exception is 0.6, which drops the ledger and converts a 0.5 home once (below). To upgrade, unpack the new archive and use it instead of the old one. The release notes under [`docs/releases/`](https://github.com/robertgorsuch/jrs-hotfix/tree/main/docs/releases) say what each release changed and its known limitations.
 
+## What 1.0 changes
+
+1.0.0 was released on 2026-11-17 ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v1.0.0.md)). It fixes two Windows problems found on a real server on 2026-11-16, and what a review of their fixes found around them. A home is read and written as by 0.9.1. A script may need to change in two places:
+
+- **Exit 2, not exit 4, when the home is not a folder.** A home that is a file, a dangling symbolic link or a path below a file is refused before anything is written, with advice for its cause: `--home` or `JRS_HOTFIX_HOME` when you set one, the `./jrs-hotfix` fallback when no settings were found, `jrs-hotfix` beside the WAR with `--war`. For the commands that change a home outside a run (`settings`, `baseline`, `merge`, `runs prune`, `runs abandon`), any other failure to create the run lock is exit 2 as well. 0.9 ended each with `unexpected IllegalStateException`, exit 4, though nothing had changed.
+- **`settings detect` can exit 8 or 9 for the home it writes**, when that is not the home the command started in, and **exit 2** (`settings exist already in <home>`) for settings that appeared there while it ran, unless `--yes` was given.
+
+What else an operator notices:
+
+- **`settings detect` works from the distribution's `bin` folder.** With no settings and no `--home`, the home falls back to `./jrs-hotfix`, which in `bin` is the launcher. Detect writes to `<installDir>/jrs-hotfix` and now takes that home's run lock instead of the fallback's, so it neither refuses nor creates `./jrs-hotfix`; run from any other folder it no longer leaves an empty one behind.
+- **Shorter run logs on Windows.** Windows cannot open a directory to flush it, and 0.9 logged an `AccessDeniedException` at DEBUG for every attempt, hundreds of lines in one apply. 1.0 does not attempt it on Windows and says so once. Linux, and the flushes of files on both, are unchanged.
+
 ## What 0.9 changes
 
 0.9.0 was released on 2026-10-05 ([release notes](https://github.com/robertgorsuch/jrs-hotfix/blob/main/docs/releases/v0.9.0.md)). It answers support engineering's test of 0.8.0. A script written for 0.8 needs no change:
